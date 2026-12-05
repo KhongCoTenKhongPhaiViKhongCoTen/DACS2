@@ -42,6 +42,9 @@ async fn main() {
 
 fn build_router(state: state::AppState) -> Router {
     Router::new()
+        .route("/", get(handlers::web::index))
+        .route("/assets/auth.css", get(handlers::web::stylesheet))
+        .route("/assets/auth.js", get(handlers::web::script))
         .route("/health", get(handlers::health::health))
         .route("/api/v1/auth/register", post(handlers::auth::register))
         .route("/api/v1/auth/login", post(handlers::auth::login))

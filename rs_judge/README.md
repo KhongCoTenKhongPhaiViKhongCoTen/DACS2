@@ -1,8 +1,8 @@
-# Backend rs_judge
+# rs_judge: backend và giao diện đăng nhập
 
-Backend dùng Rust và Axum, cung cấp API kiểm tra trạng thái, đăng ký và đăng nhập.
+Backend Rust/Axum phục vụ luôn trang HTML thử đăng ký và đăng nhập. Không cần cài Node.js.
 
-## Chạy backend
+## Chạy
 
 Trong PowerShell tại thư mục này:
 
@@ -10,12 +10,12 @@ Trong PowerShell tại thư mục này:
 cargo run
 ```
 
-Server mặc định chạy tại `http://127.0.0.1:3000`. Cần cấu hình `DATABASE_URL` và `JWT_SECRET` trong `.env`.
+Mở `http://127.0.0.1:3000` trên trình duyệt. Cần cấu hình `DATABASE_URL` và `JWT_SECRET` trong `.env`.
 
-## API hiện có
+## API
 
 - `GET /health` kiểm tra kết nối database.
 - `POST /api/v1/auth/register` tạo tài khoản học viên.
 - `POST /api/v1/auth/login` xác minh mật khẩu và trả access token.
 
-Giao diện TypeScript ở thư mục `../frontend`; cách chạy nằm trong `../frontend/README.md`.
+Trang HTML, CSS và JavaScript nằm trong thư mục `static/`.

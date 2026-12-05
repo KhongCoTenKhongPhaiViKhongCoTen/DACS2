@@ -1,6 +1,3 @@
 /.git-sha1-backup/
 /rs_judge/target/
 /rs_judge/.env
-/frontend/node_modules/
-/frontend/dist/
-/frontend/.vite/
