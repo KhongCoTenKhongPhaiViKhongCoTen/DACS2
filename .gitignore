@@ -1,0 +1,4 @@
+/.git-sha1-backup/
+/rs_judge/target/
+/rs_judge/target-rebuild/
+/rs_judge/.env
