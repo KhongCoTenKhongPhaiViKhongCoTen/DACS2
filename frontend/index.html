@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f7fb">
   <title>Đăng nhập · AlgoHub</title>
-  <link rel="stylesheet" href="/assets/auth.css">
+  <link rel="stylesheet" href="/src/styles/main.css">
 </head>
 <body>
   <div class="page">
@@ -57,7 +57,7 @@
                 <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Nhập mật khẩu">
                 <button class="toggle-password" id="togglePassword" type="button">Hiện</button>
               </div>
-              <p class="hint" id="passwordHint" hidden>Mật khẩu cần từ 8 đến 128 ký tự.</p>
+              <p class="hint" id="passwordHint" hidden>Mật khẩu cần ít nhất 8 ký tự; tối đa 128 byte.</p>
             </div>
             <button class="primary" id="submitButton" type="submit">Đăng nhập</button>
           </form>
@@ -77,6 +77,6 @@
     <footer>AlgoHub · Giao diện kiểm thử API đăng ký và đăng nhập</footer>
   </div>
 
-  <script src="/assets/auth.js" defer></script>
+  <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
