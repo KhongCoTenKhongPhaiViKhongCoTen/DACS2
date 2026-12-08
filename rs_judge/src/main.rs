@@ -36,15 +36,19 @@ async fn main() {
         .await
         .unwrap_or_else(|error| panic!("Không thể mở địa chỉ {addr}: {error}"));
 
-    println!("Server đang chạy tại {addr}");
+    println!("Server đang chạy tại http://{addr}");
     axum::serve(listener, app).await.expect("Server gặp lỗi");
 }
 
 fn build_router(state: state::AppState) -> Router {
     Router::new()
         .route("/", get(handlers::web::index))
+        .route("/login", get(handlers::web::login))
+        .route("/register", get(handlers::web::register))
         .route("/assets/auth.css", get(handlers::web::stylesheet))
-        .route("/assets/auth.js", get(handlers::web::script))
+        .route("/assets/login.js", get(handlers::web::login_script))
+        .route("/assets/register.js", get(handlers::web::register_script))
+        .route("/assets/home.js", get(handlers::web::home_script))
         .route("/health", get(handlers::health::health))
         .route("/api/v1/auth/register", post(handlers::auth::register))
         .route("/api/v1/auth/login", post(handlers::auth::login))

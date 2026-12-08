@@ -1,17 +1,18 @@
-# Online Judge – Bộ thiết kế hệ thống
+# Online Judge — tài liệu thiết kế và triển khai
 
-Bộ tài liệu cho đề tài **Xây dựng nền tảng luyện tập và chấm bài lập trình trực tuyến**. Phạm vi MVP gồm người học, biên tập viên/quản trị viên, bài tập, test ẩn, bài nộp C++17 và lịch sử kết quả. Bộ chấm là nguyên mẫu học tập, không phải dịch vụ production.
+Bộ tài liệu này mô tả đề tài **Xây dựng nền tảng luyện tập và chấm bài lập trình trực tuyến**. Phân biệt tài liệu thiết kế mục tiêu với những gì đã có trong mã nguồn: backend Rust/Axum hiện phục vụ trang HTML/CSS/JavaScript và luồng đăng ký, đăng nhập cơ bản. Các phần bài tập, gửi bài, chấm C++17 và quyền quản trị trong thiết kế chưa mặc nhiên được xem là đã triển khai.
 
-## Tệp trong bộ
+## Tài liệu
 
-- 01-system-design.md: yêu cầu, kiến trúc, luồng nghiệp vụ và giao diện.
-- 02-data-model.sql: lược đồ MySQL 8.4.
-- 03-openapi.yaml: hợp đồng REST API OpenAPI 3.1.
-- 04-judge-security-operations.md: bộ chấm Docker, bảo mật và vận hành.
-- 05-delivery-plan.md: thứ tự xây dựng và tiêu chí nghiệm thu.
-- 06-backend-libraries.md: thư viện Rust backend đề xuất.
-- 07-database-tables.md: chức năng của từng bảng và sơ đồ quan hệ dữ liệu.
+- [01-system-design.md](01-system-design.md): yêu cầu, kiến trúc và luồng nghiệp vụ mục tiêu.
+- [02-data-model.sql](02-data-model.sql): ảnh chụp schema tham khảo; migration trong `rs_judge/migrations/` mới là nguồn ứng dụng thực thi.
+- [03-openapi.yaml](03-openapi.yaml): hợp đồng API mục tiêu; kiểm tra router/handler trước khi dựa vào endpoint.
+- [04-judge-security-operations.md](04-judge-security-operations.md): thiết kế bộ chấm, bảo mật và vận hành.
+- [05-delivery-plan.md](05-delivery-plan.md): kế hoạch xây dựng và tiêu chí nghiệm thu.
+- [06-backend-libraries.md](06-backend-libraries.md): thư viện backend được đề xuất.
+- [07-database-tables.md](07-database-tables.md): vai trò bảng và sơ đồ dữ liệu.
+- [08-agent-guide.md](08-agent-guide.md): cấu trúc mã thực tế, cách chạy, migration và quy tắc cập nhật.
 
-Stack mục tiêu: React + TypeScript; Rust + Axum + Tokio + Serde; SQLx + MySQL; JWT và Argon2id; Docker/g++ cho C++17. API JSON có phiên bản /api/v1.
+Stack thiết kế dài hạn trong `01-system-design.md` có thể khác với phần đang chạy. Ví dụ, giao diện hiện tại là HTML/CSS/JavaScript tĩnh được Axum phục vụ; thư mục `frontend/` chưa phải ứng dụng React/TypeScript đang hoạt động.
 
-Đây là tài liệu thiết kế, chưa bao gồm mã nguồn ứng dụng. Không có secret, tài khoản mẫu hoặc image/container dựng sẵn. Các giới hạn tài nguyên là giá trị khởi đầu, cần hiệu chỉnh bằng đo đạc trên máy chạy.
+Các giá trị trong tài liệu bảo mật là điểm khởi đầu cho đồ án học tập, chưa thay thế đánh giá bảo mật trước khi đưa lên Internet.
