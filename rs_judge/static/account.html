@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="vi">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#f5f7fb" />
+        <title>Tài khoản · AlgoHub</title>
+        <link rel="stylesheet" href="/assets/auth.css" />
+    </head>
+    <body class="auth-body">
+        <header class="auth-header">
+            <a class="brand" href="/" aria-label="AlgoHub trang chủ"
+                ><span class="brand-mark">&lt;/&gt;</span
+                ><span
+                    >AlgoHub<span class="brand-caption"
+                        >ONLINE JUDGE</span
+                    ></span
+                ></a
+            >
+        </header>
+        <main class="auth-main">
+            <div class="auth-card">
+                <div class="auth-header-text">
+                    <h1>Tài khoản</h1>
+                    <p class="auth-subtitle">
+                        Quản lý thông tin cá nhân và bảo mật
+                    </p>
+                </div>
+
+                <div id="error" class="error-box" hidden></div>
+
+                <!-- Profile section -->
+                <section class="account-section">
+                    <h2>Thông tin cá nhân</h2>
+                    <form id="profileForm" class="form-stack">
+                        <div class="field-row">
+                            <div class="form-group">
+                                <label for="displayName">Tên hiển thị</label>
+                                <input
+                                    type="text"
+                                    id="displayName"
+                                    name="display_name"
+                                    maxlength="80"
+                                    required
+                                    autocomplete="name"
+                                />
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <div class="form-group">
+                                <label for="email">Email</label>
+                                <input
+                                    type="email"
+                                    id="email"
+                                    name="email"
+                                    maxlength="254"
+                                    disabled
+                                    autocomplete="email"
+                                />
+                                <p class="field-hint">
+                                    Email không thể thay đổi. Liên hệ admin nếu
+                                    cần hỗ trợ.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <div class="form-group">
+                                <label for="role">Vai trò</label>
+                                <input
+                                    type="text"
+                                    id="role"
+                                    name="role"
+                                    disabled
+                                />
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <div class="form-group">
+                                <label for="memberSince">Thành viên từ</label>
+                                <input
+                                    type="text"
+                                    id="memberSince"
+                                    name="member_since"
+                                    disabled
+                                />
+                            </div>
+                        </div>
+                        <button
+                            type="submit"
+                            class="btn btn-primary"
+                            id="profileSaveBtn"
+                        >
+                            Lưu thay đổi
+                        </button>
+                    </form>
+                </section>
+
+                <hr class="section-divider" />
+
+                <!-- Password section -->
+                <section class="account-section">
+                    <h2>Đổi mật khẩu</h2>
+                    <form id="passwordForm" class="form-stack">
+                        <div class="field-row">
+                            <div class="form-group">
+                                <label for="currentPassword"
+                                    >Mật khẩu hiện tại</label
+                                >
+                                <div class="password-field password-wrapper">
+                                    <input
+                                        type="password"
+                                        id="currentPassword"
+                                        name="current_password"
+                                        required
+                                        autocomplete="current-password"
+                                    />
+                                    <button
+                                        type="button"
+                                        class="toggle-password"
+                                        aria-label="Hiện mật khẩu"
+                                    >
+                                        Hiện
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <div class="form-group">
+                                <label for="newPassword">Mật khẩu mới</label>
+                                <div class="password-field password-wrapper">
+                                    <input
+                                        type="password"
+                                        id="newPassword"
+                                        name="new_password"
+                                        minlength="12"
+                                        maxlength="128"
+                                        required
+                                        autocomplete="new-password"
+                                    />
+                                    <button
+                                        type="button"
+                                        class="toggle-password"
+                                        aria-label="Hiện mật khẩu"
+                                    >
+                                        Hiện
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <div class="form-group">
+                                <label for="confirmPassword"
+                                    >Xác nhận mật khẩu mới</label
+                                >
+                                <div class="password-field password-wrapper">
+                                    <input
+                                        type="password"
+                                        id="confirmPassword"
+                                        name="confirm_password"
+                                        required
+                                        autocomplete="new-password"
+                                    />
+                                    <button
+                                        type="button"
+                                        class="toggle-password"
+                                        aria-label="Hiện mật khẩu"
+                                    >
+                                        Hiện
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="field-hint">
+                            Mật khẩu tối thiểu 12 ký tự, tối đa 128 byte.
+                        </p>
+                        <button
+                            type="submit"
+                            class="btn btn-primary"
+                            id="passwordSaveBtn"
+                        >
+                            Đổi mật khẩu
+                        </button>
+                    </form>
+                </section>
+
+                <hr class="section-divider" />
+
+                <!-- Danger zone -->
+                <section class="account-section danger-zone">
+                    <h2>Vùng nguy hiểm</h2>
+                    <p>Các hành động dưới đây không thể hoàn tác.</p>
+                    <button
+                        type="button"
+                        class="btn btn-danger"
+                        id="logoutAllBtn"
+                    >
+                        Đăng xuất khỏi tất cả thiết bị
+                    </button>
+                </section>
+
+                <nav
+                    class="account-navigation"
+                    aria-label="Điều hướng tài khoản"
+                >
+                    <a href="/" class="back-link">← Quay về trang chủ</a>
+                </nav>
+            </div>
+        </main>
+        <footer class="auth-footer-text">
+            AlgoHub · Luyện tập từng bước, tiến bộ mỗi ngày
+        </footer>
+        <script src="/assets/account.js" defer></script>
+    </body>
+</html>
