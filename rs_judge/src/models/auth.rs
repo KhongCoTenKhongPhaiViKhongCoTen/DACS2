@@ -27,7 +27,42 @@ pub struct LoginResponse {
     pub access_token: String,
     pub token_type: &'static str,
     pub expires_in: u64,
+    pub refresh_token: String,
+    pub refresh_expires_in: u64,
     pub user: RegisterResponse,
+}
+
+#[derive(Deserialize)]
+pub struct RefreshRequest {
+    pub refresh_token: String,
+}
+
+#[derive(Serialize)]
+pub struct RefreshResponse {
+    pub access_token: String,
+    pub token_type: &'static str,
+    pub expires_in: u64,
+    pub refresh_token: String,
+    pub refresh_expires_in: u64,
+}
+
+#[derive(Deserialize)]
+pub struct UpdateProfileRequest {
+    pub display_name: String,
+}
+
+#[derive(Deserialize)]
+pub struct ChangePasswordRequest {
+    pub current_password: String,
+    pub new_password: String,
+}
+
+#[derive(Serialize)]
+pub struct MeResponse {
+    pub id: u64,
+    pub email: String,
+    pub display_name: String,
+    pub role: String,
 }
 
 #[derive(FromRow)]
@@ -36,6 +71,15 @@ pub struct LoginUser {
     pub email: String,
     pub display_name: String,
     pub password_hash: String,
+    pub role: String,
+    pub status: String,
+}
+
+#[derive(FromRow)]
+pub struct MeUser {
+    pub id: u64,
+    pub email: String,
+    pub display_name: String,
     pub role: String,
     pub status: String,
 }

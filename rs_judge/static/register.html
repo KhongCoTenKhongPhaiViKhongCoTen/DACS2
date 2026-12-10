@@ -1,53 +1,142 @@
 <!doctype html>
 <html lang="vi">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7fb">
-  <title>Tạo tài khoản · AlgoHub</title>
-  <link rel="stylesheet" href="/assets/auth.css">
-</head>
-<body class="auth-body">
-  <main class="auth-layout">
-    <section class="brand-panel" aria-label="Giới thiệu AlgoHub">
-      <a class="brand brand-light" href="/login" aria-label="AlgoHub">
-        <span class="brand-mark">&lt;/&gt;</span>
-        <span>AlgoHub<span class="brand-caption">NỀN TẢNG LUYỆN LẬP TRÌNH</span></span>
-      </a>
-      <div class="brand-message">
-        <p class="eyebrow">BẮT ĐẦU HÀNH TRÌNH</p>
-        <h1>Mỗi ngày<br>tiến bộ hơn.</h1>
-        <p class="brand-description">Tạo tài khoản học viên và lưu lại hành trình luyện tập của bạn.</p>
-        <div class="code-art" aria-hidden="true"><span>02</span><code>while (curious) {<br>&nbsp;&nbsp;practice();<br>&nbsp;&nbsp;grow();<br>}</code><i>● &nbsp; ● &nbsp; ●</i></div>
-      </div>
-      <p class="brand-footer">Bắt đầu từ một bài toán nhỏ.</p>
-    </section>
-    <section class="form-panel">
-      <div class="form-card">
-        <div class="mobile-brand"><span class="brand-mark">&lt;/&gt;</span> AlgoHub</div>
-        <p class="eyebrow form-eyebrow">TÀI KHOẢN MỚI</p>
-        <h2>Tạo tài khoản</h2>
-        <p class="form-lead">Điền thông tin để bắt đầu luyện tập.</p>
-        <div id="error" class="notice notice-error" role="alert" aria-live="assertive" hidden></div>
-        <form id="registerForm" novalidate>
-          <div class="field"><label for="displayName">Tên hiển thị</label><input id="displayName" name="display_name" type="text" autocomplete="name" maxlength="80" placeholder="Ví dụ: Nguyễn An" required></div>
-          <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="ban@example.com" required></div>
-          <div class="field">
-            <label for="password">Mật khẩu</label>
-            <div class="password-field"><input id="password" name="password" type="password" autocomplete="new-password" placeholder="Tối thiểu 8 ký tự" required><button class="text-button toggle-password" type="button" aria-label="Hiện mật khẩu">Hiện</button></div>
-            <p class="field-hint">Ít nhất 8 ký tự, tối đa 128 byte.</p>
-          </div>
-          <div class="field">
-            <label for="confirmPassword">Nhập lại mật khẩu</label>
-            <div class="password-field"><input id="confirmPassword" name="confirm_password" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu" required><button class="text-button toggle-password" type="button" aria-label="Hiện mật khẩu">Hiện</button></div>
-          </div>
-          <button id="registerButton" class="primary-button" type="submit"><span>Tạo tài khoản</span><span aria-hidden="true">→</span></button>
-        </form>
-        <p class="form-switch">Đã có tài khoản? <a href="/login">Đăng nhập</a></p>
-      </div>
-      <footer class="page-footer">© 2026 AlgoHub · Học lập trình theo cách của bạn</footer>
-    </section>
-  </main>
-  <script src="/assets/register.js" defer></script>
-</body>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#f5f7fb" />
+        <title>Tạo tài khoản · AlgoHub</title>
+        <link rel="stylesheet" href="/assets/auth.css" />
+    </head>
+    <body class="auth-body">
+        <main class="auth-layout">
+            <section class="brand-panel" aria-label="Giới thiệu AlgoHub">
+                <a class="brand brand-light" href="/login" aria-label="AlgoHub">
+                    <span class="brand-mark">&lt;/&gt;</span>
+                    <span
+                        >AlgoHub<span class="brand-caption"
+                            >NỀN TẢNG LUYỆN LẬP TRÌNH</span
+                        ></span
+                    >
+                </a>
+                <div class="brand-message">
+                    <p class="eyebrow">BẮT ĐẦU HÀNH TRÌNH</p>
+                    <h1>Mỗi ngày<br />tiến bộ hơn.</h1>
+                    <p class="brand-description">
+                        Tạo tài khoản học viên và lưu lại hành trình luyện tập
+                        của bạn.
+                    </p>
+                    <div class="code-art" aria-hidden="true">
+                        <span>02</span
+                        ><code
+                            >while (curious) {<br />&nbsp;&nbsp;practice();<br />&nbsp;&nbsp;grow();<br />}</code
+                        ><i>● &nbsp; ● &nbsp; ●</i>
+                    </div>
+                </div>
+                <p class="brand-footer">Bắt đầu từ một bài toán nhỏ.</p>
+            </section>
+            <section class="form-panel">
+                <div class="form-card">
+                    <div class="mobile-brand">
+                        <span class="brand-mark">&lt;/&gt;</span> AlgoHub
+                    </div>
+                    <p class="eyebrow form-eyebrow">TÀI KHOẢN MỚI</p>
+                    <h2>Tạo tài khoản</h2>
+                    <p class="form-lead">
+                        Điền thông tin để bắt đầu luyện tập.
+                    </p>
+                    <div
+                        id="error"
+                        class="notice notice-error"
+                        role="alert"
+                        aria-live="assertive"
+                        hidden
+                    ></div>
+                    <form id="registerForm" novalidate>
+                        <div class="field">
+                            <label for="displayName">Tên hiển thị</label
+                            ><input
+                                id="displayName"
+                                name="display_name"
+                                type="text"
+                                autocomplete="name"
+                                maxlength="80"
+                                placeholder="Ví dụ: Nguyễn An"
+                                required
+                            />
+                        </div>
+                        <div class="field">
+                            <label for="email">Email</label
+                            ><input
+                                id="email"
+                                name="email"
+                                type="email"
+                                autocomplete="email"
+                                maxlength="254"
+                                placeholder="ban@example.com"
+                                required
+                            />
+                        </div>
+                        <div class="field">
+                            <label for="password">Mật khẩu</label>
+                            <div class="password-field">
+                                <input
+                                    id="password"
+                                    name="password"
+                                    type="password"
+                                    autocomplete="new-password"
+                                    placeholder="Tối thiểu 8 ký tự"
+                                    required
+                                /><button
+                                    class="text-button toggle-password"
+                                    type="button"
+                                    aria-label="Hiện mật khẩu"
+                                >
+                                    Hiện
+                                </button>
+                            </div>
+                            <p class="field-hint">
+                                Ít nhất 12 ký tự, tối đa 128 byte.
+                            </p>
+                        </div>
+                        <div class="field">
+                            <label for="confirmPassword"
+                                >Nhập lại mật khẩu</label
+                            >
+                            <div class="password-field">
+                                <input
+                                    id="confirmPassword"
+                                    name="confirm_password"
+                                    type="password"
+                                    autocomplete="new-password"
+                                    placeholder="Nhập lại mật khẩu"
+                                    required
+                                /><button
+                                    class="text-button toggle-password"
+                                    type="button"
+                                    aria-label="Hiện mật khẩu"
+                                >
+                                    Hiện
+                                </button>
+                            </div>
+                        </div>
+                        <button
+                            id="registerButton"
+                            class="primary-button"
+                            type="submit"
+                        >
+                            <span>Tạo tài khoản</span
+                            ><span aria-hidden="true">→</span>
+                        </button>
+                    </form>
+                    <p class="form-switch">
+                        Đã có tài khoản? <a href="/login">Đăng nhập</a>
+                    </p>
+                </div>
+                <footer class="page-footer">
+                    © 2026 AlgoHub · Học lập trình theo cách của bạn
+                </footer>
+            </section>
+        </main>
+        <script src="/assets/register.js" defer></script>
+    </body>
 </html>

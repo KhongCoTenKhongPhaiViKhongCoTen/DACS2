@@ -15,6 +15,10 @@ pub async fn register() -> Html<&'static str> {
     Html(include_str!("../../static/register.html"))
 }
 
+pub async fn account() -> Html<&'static str> {
+    Html(include_str!("../../static/account.html"))
+}
+
 pub async fn stylesheet() -> impl IntoResponse {
     (
         [(header::CONTENT_TYPE, "text/css; charset=utf-8")],
@@ -40,5 +44,12 @@ pub async fn home_script() -> impl IntoResponse {
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         include_str!("../../static/js/home.js"),
+    )
+}
+
+pub async fn account_script() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../../static/js/account.js"),
     )
 }

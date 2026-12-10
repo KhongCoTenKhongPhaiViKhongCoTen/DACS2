@@ -51,7 +51,9 @@ form.addEventListener("submit", async (event) => {
     });
     if (!response.ok) throw new Error(getError(response.status));
     const result = await response.json();
+    // Lưu access token, refresh token, user info
     sessionStorage.setItem("algohub_access_token", result.access_token);
+    sessionStorage.setItem("algohub_refresh_token", result.refresh_token);
     sessionStorage.setItem("algohub_user", JSON.stringify(result.user));
     sessionStorage.setItem("algohub_expires_at", String(Date.now() + result.expires_in * 1000));
     window.location.replace("/");
