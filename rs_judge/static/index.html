@@ -7,7 +7,7 @@
         <title>Trang chủ · AlgoHub</title>
         <link rel="stylesheet" href="/assets/auth.css" />
     </head>
-    <body class="home-body">
+    <body class="home-body problems-body">
         <header class="home-header">
             <a class="brand" href="/" aria-label="AlgoHub trang chủ"
                 ><span class="brand-mark">&lt;/&gt;</span
@@ -17,70 +17,394 @@
                     ></span
                 ></a
             >
-            <div class="header-actions">
+            <nav class="header-actions" aria-label="Điều hướng chính">
                 <span id="headerUser" class="header-user"></span
-                ><a href="/account" class="btn btn-secondary">Tài khoản</a
+                ><a
+                    id="manageProblemsLink"
+                    class="btn btn-secondary"
+                    href="/admin/problems"
+                    hidden
+                    >Quản lý bài</a
+                ><a id="accountLink" href="/account" class="btn btn-secondary"
+                    >Tài khoản</a
                 ><button id="logoutButton" class="logout-button" type="button">
                     Đăng xuất
-                </button>
-            </div>
+                </button
+                ><a id="loginLink" href="/login" class="btn btn-primary" hidden
+                    >Đăng nhập</a
+                >
+            </nav>
         </header>
-        <main class="home-main">
-            <section class="welcome-card">
-                <div>
-                    <p class="eyebrow">KHÔNG GIAN HỌC TẬP</p>
-                    <h1>Xin chào, <span id="welcomeName">bạn</span> 👋</h1>
-                    <p class="welcome-copy">
-                        Chào mừng bạn đến với AlgoHub. Hãy bắt đầu từ một bài
-                        toán nhỏ hôm nay.
-                    </p>
-                </div>
-                <div class="welcome-art" aria-hidden="true">&lt;/&gt;</div>
-            </section>
-            <section class="home-section">
-                <div class="section-heading">
+        <main>
+            <div id="catalogView" class="home-main">
+                <section class="welcome-card">
                     <div>
-                        <p class="eyebrow">TỔNG QUAN</p>
-                        <h2>Tài khoản của bạn</h2>
+                        <p class="eyebrow">KHÔNG GIAN HỌC TẬP</p>
+                        <h1>Xin chào, <span id="welcomeName">bạn</span> 👋</h1>
+                        <p class="welcome-copy">
+                            Chào mừng bạn đến với AlgoHub. Hãy bắt đầu từ một
+                            bài toán nhỏ hôm nay.
+                        </p>
                     </div>
-                    <span id="userRole" class="role-badge">Học viên</span>
-                </div>
-                <div class="account-grid">
-                    <article class="account-item">
-                        <span class="item-icon">✦</span>
+                    <div class="welcome-art" aria-hidden="true">&lt;/&gt;</div>
+                </section>
+                <section
+                    class="home-section problem-catalog"
+                    aria-labelledby="catalogTitle"
+                >
+                    <div class="section-heading">
                         <div>
-                            <p>Tên hiển thị</p>
-                            <strong id="accountName">—</strong>
+                            <p class="eyebrow">LUYỆN TẬP</p>
+                            <h2 id="catalogTitle">Danh sách bài tập</h2>
                         </div>
-                    </article>
-                    <article class="account-item">
-                        <span class="item-icon">@</span>
-                        <div>
-                            <p>Email</p>
-                            <strong id="accountEmail">—</strong>
-                        </div>
-                    </article>
-                    <article class="account-item">
-                        <span class="item-icon">⌁</span>
-                        <div>
-                            <p>Vai trò</p>
-                            <strong id="accountRole">—</strong>
-                        </div>
-                    </article>
+                    </div>
+                    <div class="catalog-layout">
+                        <section
+                            class="catalog-results"
+                            aria-label="Kết quả bài tập"
+                        >
+                            <p
+                                id="catalogStatus"
+                                class="catalog-status"
+                                role="status"
+                                aria-live="polite"
+                            >
+                                Đang tải danh sách bài tập…
+                            </p>
+                            <nav
+                                id="pagination"
+                                class="pagination"
+                                aria-label="Phân trang"
+                            ></nav>
+                            <div class="problem-table-wrap">
+                                <table class="problems-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Mã bài</th>
+                                            <th scope="col">Bài tập</th>
+                                            <th scope="col">Độ khó</th>
+                                            <th scope="col">Chủ đề</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="problemList"></tbody>
+                                </table>
+                            </div>
+                        </section>
+                        <aside class="problem-sidebar">
+                            <form id="filterForm" class="problem-filters">
+                                <h2>Tìm kiếm bài tập</h2>
+                                <label for="searchInput">Từ khóa</label>
+                                <input
+                                    id="searchInput"
+                                    name="q"
+                                    type="search"
+                                    maxlength="100"
+                                    placeholder="Tên bài hoặc từ khóa"
+                                />
+                                <label for="difficultyFilter">Độ khó</label>
+                                <select
+                                    id="difficultyFilter"
+                                    name="difficulty"
+                                >
+                                    <option value="">Tất cả</option>
+                                    <option value="beginner">Nhập môn</option>
+                                    <option value="easy">Dễ</option>
+                                    <option value="medium">Trung bình</option>
+                                    <option value="hard">Khó</option>
+                                </select>
+                                <label for="tagFilter">Chủ đề</label>
+                                <input
+                                    id="tagFilter"
+                                    name="tag"
+                                    type="search"
+                                    maxlength="40"
+                                    placeholder="Ví dụ: mảng"
+                                />
+                                <button class="btn btn-primary" type="submit">
+                                    Tìm bài
+                                </button>
+                            </form>
+                        </aside>
+                    </div>
+                </section>
+            </div>
+            <article id="detailView" class="solve-page" hidden>
+                <div class="solve-topbar">
+                    <div class="solve-topbar-left">
+                        <a class="back-link" href="/">← Danh sách bài</a>
+                        <span
+                            id="solveProblemTitle"
+                            class="solve-topbar-title"
+                        ></span>
+                    </div>
+                    <div class="solve-topbar-actions">
+                        <button
+                            id="runCodeButton"
+                            class="btn solve-run-btn"
+                            type="button"
+                        >
+                            <span aria-hidden="true">▶</span> Chạy
+                        </button>
+                        <button
+                            id="submitCodeButton"
+                            class="btn solve-submit-btn"
+                            type="button"
+                        >
+                            Nộp bài
+                        </button>
+                    </div>
+                    <div class="solve-topbar-right">
+                        <span id="solveModeBadge" class="solve-language"
+                            >C++17</span
+                        >
+                    </div>
                 </div>
-            </section>
-            <section class="learning-card">
-                <div class="learning-icon" aria-hidden="true">{ }</div>
-                <div class="learning-copy">
-                    <p class="eyebrow">KHU VỰC LUYỆN TẬP</p>
-                    <h2>Bài tập lập trình</h2>
-                    <p>
-                        Danh sách bài tập sẽ xuất hiện ở đây khi tính năng bài
-                        tập được hoàn thiện.
-                    </p>
+                <p
+                    id="detailError"
+                    class="catalog-status solve-error"
+                    role="alert"
+                    hidden
+                ></p>
+                <div id="solveLayout" class="solve-layout">
+                    <section
+                        id="descPanel"
+                        class="solve-description"
+                        aria-label="Đề bài"
+                    >
+                        <div class="solve-tabs" role="tablist">
+                            <div class="solve-tab-group">
+                                <button
+                                    id="tabDescBtn"
+                                    class="solve-tab-btn active"
+                                    type="button"
+                                    role="tab"
+                                    aria-selected="true"
+                                >
+                                    Mô tả
+                                </button>
+                                <button
+                                    id="tabSubmissionsBtn"
+                                    class="solve-tab-btn"
+                                    type="button"
+                                    role="tab"
+                                    aria-selected="false"
+                                >
+                                    Lịch sử nộp
+                                </button>
+                            </div>
+                            <button
+                                id="toggleDescBtn"
+                                class="panel-collapse-btn"
+                                type="button"
+                                aria-controls="descPanel"
+                                aria-label="Thu gọn đề bài"
+                                title="Thu gọn / mở rộng đề bài"
+                                aria-expanded="true"
+                            >
+                                ◀
+                            </button>
+                        </div>
+                        <div id="descBody" class="solve-description-body">
+                            <div id="problemContent"></div>
+                            <div id="submissionsTabPanel" hidden>
+                                <p
+                                    id="submissionsStatus"
+                                    class="catalog-status"
+                                    role="status"
+                                ></p>
+                                <div
+                                    id="submissionsList"
+                                    class="submissions-list"
+                                ></div>
+                            </div>
+                        </div>
+                    </section>
+                    <div
+                        id="splitMain"
+                        class="solve-splitter solve-splitter-x"
+                        role="separator"
+                        aria-orientation="vertical"
+                        aria-controls="descPanel rightColumn"
+                        aria-label="Thay đổi độ rộng khung đề bài và code"
+                        tabindex="0"
+                    ></div>
+                    <div id="rightColumn" class="solve-right-column">
+                        <section
+                            id="codePanel"
+                            class="solve-code-block"
+                            aria-label="Trình soạn mã"
+                        >
+                            <header class="code-toolbar">
+                                <div class="code-toolbar-left">
+                                    <h2>
+                                        <span aria-hidden="true">&lt;/&gt;</span>
+                                        Code
+                                    </h2>
+                                    <span
+                                        id="judgeNotice"
+                                        class="code-mode-hint"
+                                    ></span>
+                                </div>
+                                <div class="code-toolbar-actions">
+                                    <button id="resetCode" type="button">
+                                        Đặt lại mã
+                                    </button>
+                                    <button
+                                        id="toggleCodeBtn"
+                                        class="panel-collapse-btn panel-collapse-dark"
+                                        type="button"
+                                        aria-controls="codePanel"
+                                        aria-label="Thu gọn khung code"
+                                        title="Thu gọn / mở rộng khung code"
+                                        aria-expanded="true"
+                                    >
+                                        ▾
+                                    </button>
+                                </div>
+                            </header>
+                            <div id="codeBody" class="code-editor-wrap">
+                                <div
+                                    id="codeEditor"
+                                    class="monaco-code-editor"
+                                ></div>
+                                <textarea
+                                    id="codeFallback"
+                                    class="code-fallback"
+                                    spellcheck="false"
+                                    aria-label="Mã nguồn C++17"
+                                    hidden
+                                ></textarea>
+                                <div class="code-statusbar">
+                                    <p id="editorStatus" role="status">
+                                        Trình soạn mã đang tải…
+                                    </p>
+                                </div>
+                            </div>
+                        </section>
+                        <div
+                            id="splitRight"
+                            class="solve-splitter solve-splitter-y"
+                            role="separator"
+                            aria-orientation="horizontal"
+                            aria-controls="codePanel testPanel"
+                            aria-label="Thay đổi chiều cao khung code và testcase"
+                            tabindex="0"
+                        ></div>
+                        <section
+                            id="testPanel"
+                            class="solve-test-block"
+                            aria-label="Testcase và kết quả"
+                        >
+                            <div class="test-tabs" role="tablist">
+                                <div class="solve-tab-group">
+                                    <button
+                                        id="tabTestcaseBtn"
+                                        class="solve-tab-btn solve-tab-dark active"
+                                        type="button"
+                                        role="tab"
+                                        aria-selected="true"
+                                    >
+                                        Testcase
+                                    </button>
+                                    <button
+                                        id="tabTestResultBtn"
+                                        class="solve-tab-btn solve-tab-dark"
+                                        type="button"
+                                        role="tab"
+                                        aria-selected="false"
+                                    >
+                                        Kết quả
+                                    </button>
+                                </div>
+                                <button
+                                    id="toggleTestBtn"
+                                    class="panel-collapse-btn panel-collapse-dark"
+                                    type="button"
+                                    aria-controls="testPanel"
+                                    aria-label="Thu gọn khung test"
+                                    title="Thu gọn / mở rộng khung test"
+                                    aria-expanded="true"
+                                >
+                                    ▾
+                                </button>
+                            </div>
+                            <div id="testBody" class="sample-panel">
+                                <div id="testcaseTabPanel">
+                                    <div class="sample-heading">
+                                        <h3>Testcase đầu vào</h3>
+                                        <select
+                                            id="sampleSelect"
+                                            aria-label="Chọn testcase"
+                                        ></select>
+                                    </div>
+                                    <div class="sample-output">
+                                        <h4>Đầu vào</h4>
+                                        <textarea
+                                            id="runInput"
+                                            class="sample-input-editor"
+                                            rows="3"
+                                            spellcheck="false"
+                                            aria-label="Dữ liệu đầu vào khi chạy thử"
+                                        ></textarea>
+                                    </div>
+                                    <div class="sample-output">
+                                        <h4>Đầu ra mẫu</h4>
+                                        <pre id="sampleOutput"></pre>
+                                    </div>
+                                </div>
+                                <div id="testResultTabPanel" hidden>
+                                    <p
+                                        id="testResultEmpty"
+                                        class="test-result-empty"
+                                    >
+                                        Nhấn <strong>Chạy</strong> hoặc
+                                        <strong>Nộp bài</strong> ở thanh trên để
+                                        xem kết quả.
+                                    </p>
+                                    <div
+                                        id="runResultBox"
+                                        class="sample-output run-result"
+                                        hidden
+                                    >
+                                        <h4 id="runResultTitle">Kết quả chạy</h4>
+                                        <pre id="runResultOutput"></pre>
+                                        <pre
+                                            id="runResultError"
+                                            class="run-result-stderr"
+                                            hidden
+                                        ></pre>
+                                    </div>
+                                    <div
+                                        id="submitResultBox"
+                                        class="sample-output submit-result"
+                                        hidden
+                                    >
+                                        <div class="submit-result-header">
+                                            <span
+                                                id="submitVerdictBadge"
+                                                class="verdict-badge"
+                                            ></span>
+                                            <span
+                                                id="submitSummaryText"
+                                                class="submit-summary"
+                                            ></span>
+                                        </div>
+                                        <pre
+                                            id="submitCompileError"
+                                            class="run-result-stderr"
+                                            hidden
+                                        ></pre>
+                                        <div
+                                            id="submitTestResults"
+                                            class="submit-test-list"
+                                        ></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
                 </div>
-                <span class="coming-soon">ĐANG XÂY DỰNG</span>
-            </section>
+            </article>
         </main>
         <footer class="home-footer">
             AlgoHub · Luyện tập từng bước, tiến bộ mỗi ngày

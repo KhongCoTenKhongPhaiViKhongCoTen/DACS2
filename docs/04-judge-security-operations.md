@@ -3,7 +3,7 @@
 ## Vòng đời worker
 
 1. Claim job queued/lease hết hạn trong transaction ngắn; tăng attempts, đặt owner và lease_until.
-2. Đọc submission đúng problem version; không ghi input/test ẩn vào log.
+2. Đọc submission đúng problem version và lấy đúng phiên bản bộ test tương ứng từ MySQL; không ghi input, expected output hay test ẩn vào log.
 3. Tạo workspace ngẫu nhiên, quyền tối thiểu; tên source cố định, không nhận đường dẫn từ client.
 4. Build bằng image compiler pin digest; compiler flags cố định; giới hạn thời gian biên dịch và log.
 5. Chạy executable trong container mới cho từng test; cấp stdin, giới hạn stdout/stderr và kill cả process tree khi timeout.
@@ -11,6 +11,14 @@
 7. Finalize idempotent; dọn workspace/container cả khi thành công lẫn có exception.
 
 Lỗi hạ tầng được retry có giới hạn và exponential backoff; lỗi mã nguồn không retry. Hết số lần thử thì job dead, submission system_error và phát cảnh báo. Lease phải dài hơn timeout toàn job hoặc được heartbeat. Worker mất lease không được ghi kết quả.
+
+## Nguồn dữ liệu bộ test
+
+MySQL là nguồn dữ liệu chính cho bộ chấm. Quản trị viên/biên tập viên quản lý test qua API quản trị; mỗi test lưu input, expected output, thứ tự, điểm và cờ ẩn trong `test_cases`. Worker truy vấn các test của bài theo phiên bản submission, rồi chuyển input vào executor và so sánh output với expected output. Không đóng gói bộ test sản xuất trong mã nguồn hoặc tệp cấu hình triển khai.
+
+Test mẫu hiển thị trên trang bài là dữ liệu công khai riêng; không dùng việc ẩn nút giao diện làm cơ chế bảo vệ. API học viên chỉ trả test mẫu, còn test ẩn và đáp án chỉ worker/backend được cấp quyền mới đọc. Không gửi expected output/test ẩn về trình duyệt và không ghi chúng vào log hay bảng kết quả.
+
+Khi bài đã xuất bản, thay đổi test phải tạo phiên bản mới hoặc bản snapshot bất biến. Submission lưu phiên bản bài lúc tiếp nhận; worker dùng phiên bản đó để chọn đúng bộ test, tránh việc sửa đề làm thay đổi kết quả chấm của bài nộp cũ. Schema triển khai cần thể hiện quan hệ phiên bản này trước khi bật chấm production.
 
 ## Cấu hình container khởi đầu
 
@@ -26,6 +34,8 @@ Lỗi hạ tầng được retry có giới hạn và exponential backoff; lỗi
 
 Cần kiểm chứng trên Linux host. Docker mặc định không phải ranh giới an toàn tuyệt đối. Worker là thành phần duy nhất gọi Docker API; API không có quyền Docker. Ưu tiên runtime rootless và tách host worker khỏi DB. Chặn egress ở lớp host/network. Executor gọi argv cố định, không ghép shell command từ input người dùng. Giới hạn file, disk, descriptor và process ngoài bộ nhớ.
 
+Ngoại lệ hiện tại: endpoint chạy thử demo cho phép API gọi Docker trực tiếp để kiểm tra nhanh mã nguồn. Không dùng ngoại lệ này cho production; khi bật nộp bài/chấm bài, phải tách worker và thu hồi quyền Docker khỏi tiến trình API.
+
 Time/memory metrics phụ thuộc kernel/runtime; cần ghi rõ cách đo trong báo cáo, không khẳng định độ chính xác tuyệt đối trên mọi máy.
 
 ## Bảo mật web/API
@@ -33,7 +43,7 @@ Time/memory metrics phụ thuộc kernel/runtime; cần ghi rõ cách đo trong 
 - Dùng Argon2id với tham số benchmark trên máy; dùng thư viện mật mã uy tín.
 - Access JWT ngắn hạn; refresh token ngẫu nhiên chỉ lưu hash; rotate mỗi lần dùng, phát hiện replay và thu hồi cả family.
 - Cookie HttpOnly/Secure/SameSite; thêm CSRF protection nếu cần.
-- Rate limit login/đăng ký/nộp bài theo account/IP; giới hạn payload và số job chờ mỗi người.
+- Rate limit login/đăng ký/nộp bài/chạy thử theo account/IP; giới hạn payload và số job chờ mỗi người.
 - TLS, CORS allowlist, secure headers, SQL bind parameters, sanitize Markdown và escape output.
 - Kiểm tra quyền sở hữu ở mọi endpoint submission; role check phía server; test ẩn và source người khác không trả cho learner.
 - Không log authorization header, password, token, source hay hidden input. Audit publish, thay test và đổi role.

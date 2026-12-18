@@ -5,7 +5,7 @@
 ## Hiện trạng
 
 - `rs_judge/` là ứng dụng Rust/Axum hiện chạy được, phục vụ API và giao diện HTML/CSS/JavaScript tĩnh.
-- Luồng đang có: health check, đăng ký học viên, đăng nhập, trang chủ yêu cầu phiên ở phía trình duyệt và đăng xuất.
+- Luồng đang có: xác thực/tài khoản, danh sách và chi tiết bài tập công khai, trang biên tập bài cho editor/admin, Monaco editor cho Markdown/C++17; trang chủ yêu cầu phiên ở phía trình duyệt.
 - `frontend/` hiện chưa có mã nguồn frontend riêng; giao diện đang ở `rs_judge/static/`.
 - Bộ tài liệu mô tả mục tiêu Online Judge rộng hơn mã đã triển khai. Không mô tả các tính năng chưa tồn tại như đã hoàn thành.
 
@@ -21,4 +21,4 @@
 
 ## Lệnh phát triển
 
-Trong PowerShell, vào `rs_judge/`, cấu hình `DATABASE_URL` và `JWT_SECRET` trong `.env`, rồi chạy `cargo run`. Mặc định server nghe tại `127.0.0.1:3000`; có thể đặt `LISTEN_ADDR`. Chi tiết và lưu ý migration ở `docs/08-agent-guide.md`.
+Trong PowerShell, vào `rs_judge/`, cấu hình `DATABASE_URL` và `JWT_SECRET` trong `.env`, rồi chạy `cargo run`. Mặc định server nghe tại `127.0.0.1:8080`; có thể đặt `LISTEN_ADDR`. Chi tiết và lưu ý migration ở `docs/08-agent-guide.md`.

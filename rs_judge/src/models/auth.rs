@@ -27,14 +27,7 @@ pub struct LoginResponse {
     pub access_token: String,
     pub token_type: &'static str,
     pub expires_in: u64,
-    pub refresh_token: String,
-    pub refresh_expires_in: u64,
     pub user: RegisterResponse,
-}
-
-#[derive(Deserialize)]
-pub struct RefreshRequest {
-    pub refresh_token: String,
 }
 
 #[derive(Serialize)]
@@ -42,8 +35,6 @@ pub struct RefreshResponse {
     pub access_token: String,
     pub token_type: &'static str,
     pub expires_in: u64,
-    pub refresh_token: String,
-    pub refresh_expires_in: u64,
 }
 
 #[derive(Deserialize)]

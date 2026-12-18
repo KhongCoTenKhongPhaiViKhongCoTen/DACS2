@@ -10,7 +10,9 @@ pub struct AuthUser {
 
 /// Kiểm tra role: chỉ cho phép các role trong danh sách
 #[allow(dead_code)]
-pub fn require_roles(allowed: &'static [&'static str]) -> impl Fn(&AuthUser) -> Result<(), StatusCode> {
+pub fn require_roles(
+    allowed: &'static [&'static str],
+) -> impl Fn(&AuthUser) -> Result<(), StatusCode> {
     move |user: &AuthUser| {
         if allowed.iter().any(|r| *r == user.role) {
             Ok(())

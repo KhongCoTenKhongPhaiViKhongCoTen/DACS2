@@ -1,5 +1,5 @@
--- Bản tham khảo được sao chép từ rs_judge/migrations/0001_create_db.sql.
--- Ứng dụng thực thi migration trong rs_judge/migrations; không chạy tệp tham khảo này.
+-- Bản schema tham khảo sau khi áp dụng các migration trong rs_judge/migrations/.
+-- Ứng dụng thực thi migration có phiên bản; không chạy tệp tham khảo này.
 -- Khi schema thay đổi, tạo migration mới rồi cập nhật bản tham khảo này.
 -- Lược đồ MVP Online Judge cho MySQL 8.4. Timestamp lưu UTC.
 -- Triển khai thông qua migration có phiên bản và được review.
@@ -55,16 +55,28 @@ CREATE TABLE problem_tags (
  CONSTRAINT fk_tag_problem FOREIGN KEY(problem_id) REFERENCES problems(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+CREATE TABLE problem_code_drafts (
+ user_id BIGINT UNSIGNED NOT NULL,
+ problem_id BIGINT UNSIGNED NOT NULL,
+ source_code MEDIUMTEXT NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ PRIMARY KEY(user_id,problem_id), KEY ix_code_draft_problem(problem_id),
+ CONSTRAINT fk_code_draft_user FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+ CONSTRAINT fk_code_draft_problem FOREIGN KEY(problem_id) REFERENCES problems(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 CREATE TABLE test_cases (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  problem_id BIGINT UNSIGNED NOT NULL,
+ problem_version INT UNSIGNED NOT NULL,
  ordinal SMALLINT UNSIGNED NOT NULL,
  input_text MEDIUMTEXT NOT NULL,
  expected_output MEDIUMTEXT NOT NULL,
  is_hidden BOOLEAN NOT NULL DEFAULT TRUE,
  score INT UNSIGNED NOT NULL DEFAULT 0,
  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
- UNIQUE KEY uq_test_order(problem_id,ordinal), KEY ix_test_problem(problem_id),
+ UNIQUE KEY uq_test_version_order(problem_id,problem_version,ordinal), KEY ix_test_problem_version(problem_id,problem_version),
  CONSTRAINT fk_test_problem FOREIGN KEY(problem_id) REFERENCES problems(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 

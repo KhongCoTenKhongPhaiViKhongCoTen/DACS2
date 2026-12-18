@@ -25,19 +25,13 @@ function getError(status) {
 }
 
 async function refreshAccessToken() {
-  const refreshToken = sessionStorage.getItem("algohub_refresh_token");
-  if (!refreshToken) return false;
-
   try {
     const response = await fetch("/api/v1/auth/refresh", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh_token: refreshToken }),
     });
     if (!response.ok) return false;
     const result = await response.json();
     sessionStorage.setItem("algohub_access_token", result.access_token);
-    sessionStorage.setItem("algohub_refresh_token", result.refresh_token);
     sessionStorage.setItem("algohub_expires_at", String(Date.now() + result.expires_in * 1000));
     return true;
   } catch {
@@ -240,7 +234,6 @@ logoutAllBtn.addEventListener("click", async () => {
 
     // Clear session and redirect
     sessionStorage.removeItem("algohub_access_token");
-    sessionStorage.removeItem("algohub_refresh_token");
     sessionStorage.removeItem("algohub_user");
     sessionStorage.removeItem("algohub_expires_at");
     window.location.replace("/login");
@@ -266,7 +259,6 @@ logoutAllBtn.addEventListener("click", async () => {
     const refreshed = await refreshAccessToken();
     if (!refreshed) {
       sessionStorage.removeItem("algohub_access_token");
-      sessionStorage.removeItem("algohub_refresh_token");
       sessionStorage.removeItem("algohub_user");
       sessionStorage.removeItem("algohub_expires_at");
       window.location.replace("/login?expired=1");

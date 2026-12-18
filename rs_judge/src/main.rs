@@ -9,24 +9,18 @@ use axum::{
     extract::State,
     http::{Request, StatusCode},
     middleware::Next,
-    response::{IntoResponse, Response},
-    routing::{get, patch, post},
+    response::Response,
+    routing::{get, patch, post, put},
 };
-use sqlx::{mysql::MySqlPoolOptions, Row};
+use sqlx::{Row, mysql::MySqlPoolOptions};
 
 #[tokio::main]
 async fn main() {
-    dotenvy::dotenv().ok();
+    let app_env = state::AppEnv::new();
 
-    let database_url =
-        std::env::var("DATABASE_URL").expect("Thiếu DATABASE_URL. Hãy kiểm tra file .env");
-    let jwt_secret = std::env::var("JWT_SECRET").expect("Thiếu JWT_SECRET. Hãy kiểm tra file .env");
-    if jwt_secret.len() < 32 {
-        panic!("JWT_SECRET cần có tối thiểu 32 byte");
-    }
     let db = MySqlPoolOptions::new()
         .max_connections(5)
-        .connect(&database_url)
+        .connect(&app_env.database_url)
         .await
         .expect("Không kết nối được MySQL. Hãy kiểm tra MySQL và DATABASE_URL");
 
@@ -35,8 +29,11 @@ async fn main() {
         .await
         .expect("Không chạy được migration database");
 
-    let app = build_router(state::AppState { db, jwt_secret });
-    let addr = std::env::var("LISTEN_ADDR").unwrap_or("127.0.0.1:3000".to_owned());
+    let app = build_router(state::AppState {
+        db,
+        jwt_secret: app_env.jwt_secret,
+    });
+    let addr: &str = &app_env.web_address;
     let listener = tokio::net::TcpListener::bind(&addr)
         .await
         .unwrap_or_else(|error| panic!("Không thể mở địa chỉ {addr}: {error}"));
@@ -52,12 +49,26 @@ fn build_router(state: state::AppState) -> Router {
         .route("/login", get(handlers::web::login))
         .route("/register", get(handlers::web::register))
         .route("/account", get(handlers::web::account))
+        .route("/problems", get(handlers::web::problems))
+        .route("/problems/{slug}", get(handlers::web::index))
+        .route("/admin/problems", get(handlers::web::problem_admin))
+        .route("/admin/problems/new", get(handlers::web::problem_admin))
+        .route(
+            "/admin/problems/{id}/edit",
+            get(handlers::web::problem_admin),
+        )
         .route("/assets/auth.css", get(handlers::web::stylesheet))
         .route("/assets/login.js", get(handlers::web::login_script))
         .route("/assets/register.js", get(handlers::web::register_script))
         .route("/assets/home.js", get(handlers::web::home_script))
         .route("/assets/account.js", get(handlers::web::account_script))
+        .route(
+            "/assets/problem-admin.js",
+            get(handlers::web::problem_admin_script),
+        )
         .route("/health", get(handlers::health::health))
+        .route("/api/v1/problems", get(handlers::problems::list))
+        .route("/api/v1/problems/{slug}", get(handlers::problems::detail))
         .route("/api/v1/auth/register", post(handlers::auth::register))
         .route("/api/v1/auth/login", post(handlers::auth::login))
         .route("/api/v1/auth/refresh", post(handlers::auth::refresh))
@@ -65,10 +76,56 @@ fn build_router(state: state::AppState) -> Router {
 
     // Protected routes (cần access token)
     let protected_routes = Router::new()
-        .route("/api/v1/auth/me", get(handlers::auth::me))
-        .route("/api/v1/auth/me", patch(handlers::auth::update_profile))
-        .route("/api/v1/auth/password", patch(handlers::auth::change_password))
+        .route(
+            "/api/v1/auth/me",
+            get(handlers::auth::me).patch(handlers::auth::update_profile),
+        )
+        .route(
+            "/api/v1/auth/password",
+            patch(handlers::auth::change_password),
+        )
         .route("/api/v1/auth/logout-all", post(handlers::auth::logout_all))
+        .route(
+            "/api/v1/problems/{slug}/code",
+            get(handlers::code::get).put(handlers::code::save),
+        )
+        .route("/api/v1/problems/{slug}/run", post(handlers::code::run))
+        .route(
+            "/api/v1/problems/{slug}/submit",
+            post(handlers::code::submit),
+        )
+        .route(
+            "/api/v1/problems/{slug}/submissions",
+            get(handlers::code::list_submissions),
+        )
+        .route(
+            "/api/v1/admin/problems",
+            get(handlers::problem_admin::list).post(handlers::problem_admin::create),
+        )
+        .route(
+            "/api/v1/admin/problems/{id}",
+            get(handlers::problem_admin::get).put(handlers::problem_admin::update),
+        )
+        .route(
+            "/api/v1/admin/problems/{id}/publish",
+            post(handlers::problem_admin::publish),
+        )
+        .route(
+            "/api/v1/admin/problems/{id}/archive",
+            post(handlers::problem_admin::archive),
+        )
+        .route(
+            "/api/v1/admin/problems/{id}/workspace",
+            get(handlers::problem_admin::workspace_get),
+        )
+        .route(
+            "/api/v1/admin/problems/{id}/workspace/{file}",
+            put(handlers::problem_admin::workspace_save),
+        )
+        .route(
+            "/api/v1/admin/problems/{id}/workspace/run",
+            post(handlers::problem_admin::workspace_run),
+        )
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             auth_middleware,
@@ -85,30 +142,19 @@ async fn auth_middleware(
     State(state): State<state::AppState>,
     mut req: Request<Body>,
     next: Next,
-) -> Result<Response, Response> {
+) -> Result<Response, (StatusCode, &'static str)> {
     use crate::services::token::verify_access_token;
 
     let auth_header = req
         .headers()
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|h| h.to_str().ok())
-        .ok_or_else(|| {
-            (
-                StatusCode::UNAUTHORIZED,
-                "Thiếu Authorization header",
-            )
-                .into_response()
-        })?;
+        .ok_or((StatusCode::UNAUTHORIZED, "Thiếu Authorization header"))?;
 
-    let token = auth_header
-        .strip_prefix("Bearer ")
-        .ok_or_else(|| {
-            (
-                StatusCode::UNAUTHORIZED,
-                "Authorization header phải có dạng 'Bearer <token>'",
-            )
-                .into_response()
-        })?;
+    let token = auth_header.strip_prefix("Bearer ").ok_or((
+        StatusCode::UNAUTHORIZED,
+        "Authorization header phải có dạng 'Bearer <token>'",
+    ))?;
 
     let claims = verify_access_token(token, &state.jwt_secret).map_err(|e| {
         tracing::warn!("Invalid access token in middleware: {}", e);
@@ -116,46 +162,37 @@ async fn auth_middleware(
             StatusCode::UNAUTHORIZED,
             "Token không hợp lệ hoặc đã hết hạn",
         )
-            .into_response()
     })?;
 
-    let user_id = claims.sub.parse::<u64>().map_err(|_| {
-        (
-            StatusCode::UNAUTHORIZED,
-            "Token không hợp lệ",
-        )
-            .into_response()
-    })?;
+    let user_id = claims
+        .sub
+        .parse::<u64>()
+        .map_err(|_| (StatusCode::UNAUTHORIZED, "Token không hợp lệ"))?;
 
     // Kiểm tra user còn active
-    let _user = sqlx::query("SELECT status FROM users WHERE id = ? LIMIT 1")
+    let user = sqlx::query("SELECT status FROM users WHERE id = ? LIMIT 1")
         .bind(user_id as i64)
         .fetch_optional(&state.db)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Lỗi database",
-            )
-                .into_response()
-        })?
-        .filter(|u| {
-            let status: String = u.try_get("status").unwrap_or_default();
-            status == "active"
-        })
-        .ok_or_else(|| {
-            (
-                StatusCode::UNAUTHORIZED,
-                "Tài khoản không tồn tại hoặc đã bị khóa",
-            )
-                .into_response()
-        })?;
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Lỗi database"))?;
+
+    let is_active = user
+        .and_then(|u| u.try_get::<String, _>("status").ok())
+        .is_some_and(|status| status == "active");
+
+    if !is_active {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            "Tài khoản không tồn tại hoặc đã bị khóa",
+        ));
+    }
 
     // Thêm user info vào request extensions để handler dùng
-    req.extensions_mut().insert(crate::services::auth::AuthUser {
-        user_id,
-        role: claims.role,
-    });
+    req.extensions_mut()
+        .insert(crate::services::auth::AuthUser {
+            user_id,
+            role: claims.role,
+        });
 
     Ok(next.run(req).await)
 }

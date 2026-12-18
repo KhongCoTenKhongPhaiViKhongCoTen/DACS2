@@ -1,14 +1,46 @@
 use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
-use axum::{Json, extract::{State, Extension}, http::StatusCode};
+use axum::{
+    Extension, Json,
+    extract::State,
+    http::{HeaderMap, HeaderValue, StatusCode, header},
+    response::{IntoResponse, Response},
+};
 
 use crate::{
     models::auth::{
         ChangePasswordRequest, LoginRequest, LoginResponse, LoginUser, MeResponse, MeUser,
-        RefreshRequest, RefreshResponse, RegisterRequest, RegisterResponse, UpdateProfileRequest,
+        RefreshResponse, RegisterRequest, RegisterResponse, UpdateProfileRequest,
     },
-    services::{audit, token, auth::AuthUser},
+    services::{audit, auth::AuthUser, token},
     state::AppState,
 };
+
+const REFRESH_COOKIE: &str = "algohub_refresh";
+const REFRESH_COOKIE_PATH: &str = "/api/v1/auth";
+const REFRESH_TOKEN_LIFETIME_SECONDS: u64 = 60 * 60 * 24 * 30;
+
+fn refresh_cookie(token: &str, max_age: u64) -> Result<HeaderValue, StatusCode> {
+    HeaderValue::from_str(&format!(
+        "{REFRESH_COOKIE}={token}; Path={REFRESH_COOKIE_PATH}; Max-Age={max_age}; HttpOnly; Secure; SameSite=Strict"
+    ))
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+fn cleared_refresh_cookie() -> HeaderValue {
+    HeaderValue::from_static(
+        "algohub_refresh=; Path=/api/v1/auth; Max-Age=0; HttpOnly; Secure; SameSite=Strict",
+    )
+}
+
+fn refresh_token_from_cookie(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get(header::COOKIE)?
+        .to_str()
+        .ok()?
+        .split(';')
+        .filter_map(|part| part.trim().split_once('='))
+        .find_map(|(name, value)| (name == REFRESH_COOKIE).then(|| value.to_owned()))
+}
 
 pub async fn register(
     State(state): State<AppState>,
@@ -74,7 +106,7 @@ pub async fn register(
 pub async fn login(
     State(state): State<AppState>,
     Json(input): Json<LoginRequest>,
-) -> Result<Json<LoginResponse>, StatusCode> {
+) -> Result<Response, StatusCode> {
     let email = input.email.trim().to_lowercase();
     let user = sqlx::query_as::<_, LoginUser>(
         "SELECT id, email, display_name, password_hash, role, status FROM users WHERE email = ? LIMIT 1",
@@ -99,39 +131,41 @@ pub async fn login(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     // Tạo refresh token
-    let (refresh_token, _, _, refresh_expires_at) = token::create_refresh_token(&state.db, user.id)
+    let (refresh_token, _, _, _) = token::create_refresh_token(&state.db, user.id)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-
-    let refresh_expires_in = (refresh_expires_at - chrono::Utc::now()).num_seconds().max(0) as u64;
 
     // Log login
     let _ = audit::log_login(&state.db, user.id, None).await;
 
-    Ok(Json(LoginResponse {
+    let mut response = Json(LoginResponse {
         access_token,
         token_type: "Bearer",
         expires_in: 3600,
-        refresh_token,
-        refresh_expires_in,
         user: RegisterResponse {
             id: user.id,
             email: user.email,
             display_name: user.display_name,
             role: user.role,
         },
-    }))
+    })
+    .into_response();
+    response.headers_mut().insert(
+        header::SET_COOKIE,
+        refresh_cookie(&refresh_token, REFRESH_TOKEN_LIFETIME_SECONDS)?,
+    );
+    Ok(response)
 }
 
 /// Refresh access token bằng refresh token (rotation)
 pub async fn refresh(
     State(state): State<AppState>,
-    Json(input): Json<RefreshRequest>,
-) -> Result<Json<RefreshResponse>, StatusCode> {
-    let refresh_token = input.refresh_token.trim();
+    headers: HeaderMap,
+) -> Result<Response, StatusCode> {
+    let refresh_token = refresh_token_from_cookie(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
 
     // Verify refresh token
-    let (user_id, family_id) = token::verify_refresh_token(&state.db, refresh_token)
+    let (user_id, family_id, token_id) = token::verify_refresh_token(&state.db, &refresh_token)
         .await
         .map_err(|e| {
             if matches!(e, sqlx::Error::RowNotFound) {
@@ -154,57 +188,59 @@ pub async fn refresh(
     .ok_or(StatusCode::UNAUTHORIZED)?;
 
     // Rotate refresh token (revoke cũ, tạo mới cùng family)
-    let (new_refresh_token, new_refresh_expires_at) =
-        token::rotate_refresh_token(&state.db, user_id, family_id)
+    let (new_refresh_token, _) =
+        token::rotate_refresh_token(&state.db, user_id, family_id, token_id)
             .await
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            .map_err(|error| {
+                if matches!(error, sqlx::Error::RowNotFound) {
+                    StatusCode::UNAUTHORIZED
+                } else {
+                    tracing::error!("Refresh token rotation failed: {error}");
+                    StatusCode::INTERNAL_SERVER_ERROR
+                }
+            })?;
 
     // Tạo access token mới
     let access_token = token::create_access_token(user.id, &user.role, &state.jwt_secret)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    let refresh_expires_in = (new_refresh_expires_at - chrono::Utc::now()).num_seconds().max(0) as u64;
-
     // Log refresh
     let _ = audit::log_refresh(&state.db, user.id, None).await;
 
-    Ok(Json(RefreshResponse {
+    let mut response = Json(RefreshResponse {
         access_token,
         token_type: "Bearer",
         expires_in: 3600,
-        refresh_token: new_refresh_token,
-        refresh_expires_in,
-    }))
+    })
+    .into_response();
+    response.headers_mut().insert(
+        header::SET_COOKIE,
+        refresh_cookie(&new_refresh_token, REFRESH_TOKEN_LIFETIME_SECONDS)?,
+    );
+    Ok(response)
 }
 
 /// Logout: revoke refresh token hiện tại
 pub async fn logout(
     State(state): State<AppState>,
-    Json(input): Json<RefreshRequest>,
-) -> Result<StatusCode, StatusCode> {
-    let refresh_token = input.refresh_token.trim();
+    headers: HeaderMap,
+) -> Result<Response, StatusCode> {
+    if let Some(refresh_token) = refresh_token_from_cookie(&headers) {
+        let token_hash = token::hash_refresh_token(&refresh_token);
+        let revoked = token::revoke_refresh_token(&state.db, token_hash)
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    // Hash token để tìm và revoke
-    use sha2::{Digest, Sha256};
-    let mut hasher = Sha256::new();
-    hasher.update(refresh_token.as_bytes());
-    let token_hash: [u8; 32] = hasher.finalize().into();
-
-    let revoked = token::revoke_refresh_token(&state.db, token_hash)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-
-    // Nếu không tìm thấy token (đã revoke/expired), vẫn trả 204 để không leak info
-    if !revoked {
-        return Ok(StatusCode::NO_CONTENT);
+        if revoked {
+            // Không ghi token hoặc thông tin xác thực vào audit log.
+            let _ = audit::log_audit(&state.db, None, "logout", "user", 0, None, None).await;
+        }
     }
-
-    // Log logout (cần user_id, lấy từ token trước khi revoke - đã làm ở verify_refresh_token)
-    // Ở đây không có user_id dễ dàng, skip log hoặc thêm logic lấy user_id từ token_hash
-    // Đơn giản: log với user_id = 0 (unknown)
-    let _ = audit::log_audit(&state.db, None, "logout", "user", 0, None, None).await;
-
-    Ok(StatusCode::NO_CONTENT)
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    response
+        .headers_mut()
+        .insert(header::SET_COOKIE, cleared_refresh_cookie());
+    Ok(response)
 }
 
 /// Lấy thông tin user hiện tại từ access token
@@ -247,19 +283,30 @@ pub async fn update_profile(
         return Err(StatusCode::BAD_REQUEST);
     }
 
-    let result = sqlx::query("UPDATE users SET display_name = ?, updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?")
-        .bind(&display_name)
-        .bind(auth_user.user_id as i64)
-        .execute(&state.db)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let result = sqlx::query(
+        "UPDATE users SET display_name = ?, updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?",
+    )
+    .bind(&display_name)
+    .bind(auth_user.user_id as i64)
+    .execute(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     if result.rows_affected() == 0 {
         return Err(StatusCode::NOT_FOUND);
     }
 
     // Log audit
-    let _ = audit::log_audit(&state.db, Some(auth_user.user_id), "update_profile", "user", auth_user.user_id, None, None).await;
+    let _ = audit::log_audit(
+        &state.db,
+        Some(auth_user.user_id),
+        "update_profile",
+        "user",
+        auth_user.user_id,
+        None,
+        None,
+    )
+    .await;
 
     // Trả về thông tin mới
     let user = sqlx::query_as::<_, MeUser>(
@@ -285,7 +332,7 @@ pub async fn change_password(
     State(state): State<AppState>,
     Extension(auth_user): Extension<AuthUser>,
     Json(input): Json<ChangePasswordRequest>,
-) -> Result<StatusCode, StatusCode> {
+) -> Result<Response, StatusCode> {
     let current_password = input.current_password;
     let new_password = input.new_password;
 
@@ -312,7 +359,8 @@ pub async fn change_password(
     }
 
     // Verify current password
-    let password_hash = PasswordHash::new(&user.password_hash).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let password_hash =
+        PasswordHash::new(&user.password_hash).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     if Argon2::default()
         .verify_password(current_password.as_bytes(), &password_hash)
         .is_err()
@@ -327,20 +375,35 @@ pub async fn change_password(
         .to_string();
 
     // Update password
-    sqlx::query("UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?")
-        .bind(new_password_hash)
-        .bind(auth_user.user_id as i64)
-        .execute(&state.db)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    sqlx::query(
+        "UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?",
+    )
+    .bind(new_password_hash)
+    .bind(auth_user.user_id as i64)
+    .execute(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     // Revoke all refresh tokens (force re-login on other devices)
     let _ = token::revoke_all_refresh_tokens(&state.db, auth_user.user_id).await;
 
     // Log audit
-    let _ = audit::log_audit(&state.db, Some(auth_user.user_id), "change_password", "user", auth_user.user_id, None, None).await;
+    let _ = audit::log_audit(
+        &state.db,
+        Some(auth_user.user_id),
+        "change_password",
+        "user",
+        auth_user.user_id,
+        None,
+        None,
+    )
+    .await;
 
-    Ok(StatusCode::NO_CONTENT)
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    response
+        .headers_mut()
+        .insert(header::SET_COOKIE, cleared_refresh_cookie());
+    Ok(response)
 }
 
 /// Đăng xuất khỏi tất cả thiết bị (revoke all refresh tokens)
@@ -348,11 +411,64 @@ pub async fn change_password(
 pub async fn logout_all(
     State(state): State<AppState>,
     Extension(auth_user): Extension<AuthUser>,
-) -> Result<StatusCode, StatusCode> {
+) -> Result<Response, StatusCode> {
     let _ = token::revoke_all_refresh_tokens(&state.db, auth_user.user_id).await;
 
     // Log audit
-    let _ = audit::log_audit(&state.db, Some(auth_user.user_id), "logout_all", "user", auth_user.user_id, None, None).await;
+    let _ = audit::log_audit(
+        &state.db,
+        Some(auth_user.user_id),
+        "logout_all",
+        "user",
+        auth_user.user_id,
+        None,
+        None,
+    )
+    .await;
 
-    Ok(StatusCode::NO_CONTENT)
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    response
+        .headers_mut()
+        .insert(header::SET_COOKIE, cleared_refresh_cookie());
+    Ok(response)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        REFRESH_COOKIE, cleared_refresh_cookie, refresh_cookie, refresh_token_from_cookie,
+    };
+    use axum::http::{HeaderMap, HeaderValue, header};
+
+    #[test]
+    fn refresh_cookie_is_http_only_secure_and_same_site() {
+        let cookie = refresh_cookie("token-value", 60).unwrap();
+        let cookie = cookie.to_str().unwrap();
+        assert!(cookie.contains("HttpOnly"));
+        assert!(cookie.contains("Secure"));
+        assert!(cookie.contains("SameSite=Strict"));
+        assert!(cookie.contains("Max-Age=60"));
+    }
+
+    #[test]
+    fn refresh_cookie_parser_selects_exact_cookie_name() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_static("other=1; algohub_refresh=abc123; suffix_algohub_refresh=x"),
+        );
+        assert_eq!(
+            refresh_token_from_cookie(&headers).as_deref(),
+            Some("abc123")
+        );
+        assert!(REFRESH_COOKIE == "algohub_refresh");
+    }
+
+    #[test]
+    fn clearing_cookie_uses_same_path_and_http_only_flags() {
+        let cookie = cleared_refresh_cookie().to_str().unwrap().to_owned();
+        assert!(cookie.contains("Path=/api/v1/auth"));
+        assert!(cookie.contains("Max-Age=0"));
+        assert!(cookie.contains("HttpOnly"));
+    }
 }

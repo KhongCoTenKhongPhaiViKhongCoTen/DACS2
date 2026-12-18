@@ -41,22 +41,75 @@ pub async fn log_audit(
 }
 
 /// Helper: log đăng nhập thành công
-pub async fn log_login(db: &MySqlPool, user_id: u64, request_id: Option<&str>) -> Result<(), sqlx::Error> {
-    log_audit(db, Some(user_id), "login", "user", user_id, request_id, None).await
+pub async fn log_login(
+    db: &MySqlPool,
+    user_id: u64,
+    request_id: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    log_audit(
+        db,
+        Some(user_id),
+        "login",
+        "user",
+        user_id,
+        request_id,
+        None,
+    )
+    .await
 }
 
 /// Helper: log đăng ký
-pub async fn log_register(db: &MySqlPool, user_id: u64, request_id: Option<&str>) -> Result<(), sqlx::Error> {
-    log_audit(db, Some(user_id), "register", "user", user_id, request_id, None).await
+pub async fn log_register(
+    db: &MySqlPool,
+    user_id: u64,
+    request_id: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    log_audit(
+        db,
+        Some(user_id),
+        "register",
+        "user",
+        user_id,
+        request_id,
+        None,
+    )
+    .await
 }
 
 /// Helper: log đăng ký thất bại (trùng email, validation error)
-pub async fn log_register_failed(db: &MySqlPool, email: &str, reason: &str, request_id: Option<&str>) -> Result<(), sqlx::Error> {
+pub async fn log_register_failed(
+    db: &MySqlPool,
+    email: &str,
+    reason: &str,
+    request_id: Option<&str>,
+) -> Result<(), sqlx::Error> {
     let metadata = serde_json::json!({ "email": email, "reason": reason });
-    log_audit(db, None, "register_failed", "user", 0, request_id, Some(metadata)).await
+    log_audit(
+        db,
+        None,
+        "register_failed",
+        "user",
+        0,
+        request_id,
+        Some(metadata),
+    )
+    .await
 }
 
 /// Helper: log refresh token
-pub async fn log_refresh(db: &MySqlPool, user_id: u64, request_id: Option<&str>) -> Result<(), sqlx::Error> {
-    log_audit(db, Some(user_id), "token_refresh", "user", user_id, request_id, None).await
+pub async fn log_refresh(
+    db: &MySqlPool,
+    user_id: u64,
+    request_id: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    log_audit(
+        db,
+        Some(user_id),
+        "token_refresh",
+        "user",
+        user_id,
+        request_id,
+        None,
+    )
+    .await
 }

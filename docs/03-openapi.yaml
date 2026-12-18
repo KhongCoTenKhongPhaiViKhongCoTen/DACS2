@@ -23,12 +23,20 @@ paths:
                 password: { type: string, minLength: 12, maxLength: 128 }
                 display_name: { type: string, minLength: 1, maxLength: 80 }
       responses:
-        '201': { description: Tạo thành công, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
-        '400': { $ref: '#/components/responses/Error' }
-        '409': { $ref: '#/components/responses/Error' }
+        "201":
+          {
+            description: Tạo thành công,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/RegisterResponse" } },
+              },
+          }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /auth/login:
     post:
-      summary: Đăng nhập và đặt refresh cookie
+      summary: Đăng nhập và đặt refresh cookie HttpOnly
       tags: [Auth]
       requestBody:
         required: true
@@ -41,52 +49,209 @@ paths:
                 email: { type: string, format: email }
                 password: { type: string, writeOnly: true }
       responses:
-        '200': { description: Đăng nhập thành công; refresh token dùng cookie HttpOnly Secure SameSite, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
-        '401': { $ref: '#/components/responses/Error' }
+        "200":
+          {
+            description: Access token trong JSON; refresh token trong cookie HttpOnly Secure SameSite=Strict,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/AuthResponse" } },
+              },
+          }
+        "401": { $ref: "#/components/responses/Error" }
   /auth/refresh:
     post:
       summary: Xoay vòng refresh cookie và phát hiện replay
+      parameters:
+        - in: cookie
+          name: algohub_refresh
+          required: true
+          schema: { type: string }
       responses:
-        '200': { description: Đã xoay token, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
-        '401': { $ref: '#/components/responses/Error' }
+        "200":
+          {
+            description: Đã xoay token; refresh token mới được đặt trong cookie HttpOnly,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/RefreshResponse" } },
+              },
+          }
+        "401": { $ref: "#/components/responses/Error" }
   /auth/logout:
     post:
       tags: [Auth]
-      security: [{ bearerAuth: [] }]
+      summary: Thu hồi refresh token và xóa cookie
       responses:
-        '204': { description: Đã thu hồi token và xóa cookie }
-        '401': { $ref: '#/components/responses/Error' }
-  /me:
+        "204": { description: Đã thu hồi token nếu có và xóa cookie }
+  /auth/me:
     get:
       tags: [Auth]
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: Tài khoản hiện tại, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } }
-        '401': { $ref: '#/components/responses/Error' }
+        "200":
+          {
+            description: Tài khoản hiện tại,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/User" } },
+              },
+          }
+        "401": { $ref: "#/components/responses/Error" }
   /problems:
     get:
       tags: [Problems]
       summary: Danh sách bài đã xuất bản
       parameters:
         - { in: query, name: q, schema: { type: string, maxLength: 100 } }
-        - { in: query, name: difficulty, schema: { type: string, enum: [beginner, easy, medium, hard] } }
+        - {
+            in: query,
+            name: difficulty,
+            schema: { type: string, enum: [beginner, easy, medium, hard] },
+          }
         - { in: query, name: tag, schema: { type: string, maxLength: 40 } }
-        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
-        - { in: query, name: page_size, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - {
+            in: query,
+            name: page,
+            schema: { type: integer, minimum: 1, default: 1 },
+          }
+        - {
+            in: query,
+            name: page_size,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
+          }
       responses:
-        '200': { description: Trang kết quả, content: { application/json: { schema: { $ref: '#/components/schemas/ProblemPage' } } }
+        "200":
+          {
+            description: Trang kết quả,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ProblemPage" } },
+              },
+          }
   /problems/{slug}:
     get:
       tags: [Problems]
-      parameters: [{ in: path, name: slug, required: true, schema: { type: string } }]
+      parameters:
+        [{ in: path, name: slug, required: true, schema: { type: string } }]
       responses:
-        '200': { description: Chỉ đề bài công khai và ví dụ, content: { application/json: { schema: { $ref: '#/components/schemas/Problem' } } }
-        '404': { $ref: '#/components/responses/Error' }
+        "200":
+          {
+            description: Chỉ đề bài công khai và ví dụ,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Problem" } },
+              },
+          }
+        "404": { $ref: "#/components/responses/Error" }
+  /problems/{slug}/code:
+    get:
+      tags: [Problems]
+      security: [{ bearerAuth: [] }]
+      summary: Lấy bản nháp C++17 của người dùng hiện tại
+      parameters:
+        [{ in: path, name: slug, required: true, schema: { type: string } }]
+      responses:
+        "200":
+          {
+            description: Bản nháp đã lưu hoặc mã mẫu,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ProblemCode" } },
+              },
+          }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [Problems]
+      security: [{ bearerAuth: [] }]
+      summary: Lưu bản nháp C++17 của người dùng hiện tại
+      parameters:
+        [{ in: path, name: slug, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            { schema: { $ref: "#/components/schemas/ProblemCodeInput" } }
+      responses:
+        "204": { description: Đã lưu bản nháp }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "413": { description: Mã nguồn vượt 64 KiB }
+  /problems/{slug}/run:
+    post:
+      tags: [Problems]
+      security: [{ bearerAuth: [] }]
+      summary: Chạy thử C++17 với input do người dùng gửi
+      description: >-
+        Chạy thử trong Docker sandbox cho bản demo. Endpoint này không thay thế
+        submission và worker chấm bài.
+      parameters:
+        [{ in: path, name: slug, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            { schema: { $ref: "#/components/schemas/ProblemCodeRunInput" } }
+      responses:
+        "200":
+          {
+            description: Kết quả chạy thử,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/CodeRunResult" } },
+              },
+          }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "413": { description: Mã nguồn hoặc input vượt giới hạn }
+        "503":
+          {
+            description: Docker không khả dụng,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/CodeRunResult" } },
+              },
+          }
+        "500":
+          {
+            description: Lỗi sandbox hoặc hệ thống,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/CodeRunResult" } },
+              },
+          }
+        "504":
+          {
+            description: Sandbox vượt thời gian tổng,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/CodeRunResult" } },
+              },
+          }
   /problems/{id}/submissions:
     post:
       tags: [Submissions]
       security: [{ bearerAuth: [] }]
-      parameters: [{ in: path, name: id, required: true, schema: { type: integer, format: int64 } }]
+      parameters:
+        [
+          {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: integer, format: int64 },
+          },
+        ]
       requestBody:
         required: true
         content:
@@ -98,32 +263,75 @@ paths:
                 language: { type: string, enum: [cpp17] }
                 source_code: { type: string, minLength: 1, maxLength: 65536 }
       responses:
-        '202': { description: Đã đưa vào hàng đợi, content: { application/json: { schema: { $ref: '#/components/schemas/Submission' } } }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-        '413': { description: Mã nguồn vượt giới hạn }
+        "202":
+          {
+            description: Đã đưa vào hàng đợi,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Submission" } },
+              },
+          }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "413": { description: Mã nguồn vượt giới hạn }
   /submissions/{id}:
     get:
       tags: [Submissions]
       security: [{ bearerAuth: [] }]
-      parameters: [{ in: path, name: id, required: true, schema: { type: integer, format: int64 } }]
+      parameters:
+        [
+          {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: integer, format: int64 },
+          },
+        ]
       responses:
-        '200': { description: Trạng thái và chi tiết được phép xem, content: { application/json: { schema: { $ref: '#/components/schemas/Submission' } } }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
+        "200":
+          {
+            description: Trạng thái và chi tiết được phép xem,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Submission" } },
+              },
+          }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /me/submissions:
     get:
       tags: [Submissions]
       security: [{ bearerAuth: [] }]
       parameters:
-        - { in: query, name: problem_id, schema: { type: integer, format: int64 } }
+        - {
+            in: query,
+            name: problem_id,
+            schema: { type: integer, format: int64 },
+          }
         - { in: query, name: verdict, schema: { type: string } }
-        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
-        - { in: query, name: page_size, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - {
+            in: query,
+            name: page,
+            schema: { type: integer, minimum: 1, default: 1 },
+          }
+        - {
+            in: query,
+            name: page_size,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
+          }
       responses:
-        '200': { description: Lịch sử phân trang của tài khoản }
+        "200": { description: Lịch sử phân trang của tài khoản }
   /admin/problems:
+    get:
+      tags: [Authoring]
+      security: [{ bearerAuth: [] }]
+      summary: Liệt kê bài thuộc quyền quản lý
+      responses:
+        "200": { description: Danh sách draft/published/archived }
+        "403": { $ref: "#/components/responses/Error" }
     post:
       tags: [Authoring]
       security: [{ bearerAuth: [] }]
@@ -131,59 +339,102 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ProblemInput' }
+            schema: { $ref: "#/components/schemas/ProblemInput" }
       responses:
-        '201': { description: Tạo bản nháp, content: { application/json: { schema: { $ref: '#/components/schemas/Problem' } } }
-        '403': { $ref: '#/components/responses/Error' }
+        "201": { description: Tạo bản nháp }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /admin/problems/{id}:
-    patch:
+    get:
       tags: [Authoring]
       security: [{ bearerAuth: [] }]
       parameters:
-        - { in: path, name: id, required: true, schema: { type: integer, format: int64 } }
-        - { in: header, name: If-Match, required: true, schema: { type: string }, description: ETag phiên bản hiện tại }
+        [
+          {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: integer, format: int64 },
+          },
+        ]
+      responses:
+        "200":
+          { description: Nội dung biên tập, ví dụ và test cho editor/admin }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [Authoring]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: integer, format: int64 },
+          }
+        - {
+            in: header,
+            name: If-Match,
+            required: true,
+            schema: { type: string },
+            description: Version hiện tại,
+          }
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ProblemInput' }
+            schema: { $ref: "#/components/schemas/ProblemInput" }
       responses:
-        '200': { description: Đã cập nhật và version hóa }
-        '409': { $ref: '#/components/responses/Error' }
+        "200": { description: Đã cập nhật bài và các mục con trong transaction }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /admin/problems/{id}/publish:
     post:
       tags: [Authoring]
       security: [{ bearerAuth: [] }]
-      parameters: [{ in: path, name: id, required: true, schema: { type: integer, format: int64 } }]
+      parameters:
+        [
+          {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: integer, format: int64 },
+          },
+        ]
       responses:
-        '200': { description: Xuất bản sau khi server kiểm tra dữ liệu }
-        '400': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-  /admin/problems/{id}/tests:
+        "200":
+          { description: Xuất bản sau khi kiểm tra có ví dụ và test ẩn hợp lệ }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /admin/problems/{id}/archive:
     post:
       tags: [Authoring]
       security: [{ bearerAuth: [] }]
-      parameters: [{ in: path, name: id, required: true, schema: { type: integer, format: int64 } }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [ordinal, input, expected_output, is_hidden]
-              properties:
-                ordinal: { type: integer, minimum: 1 }
-                input: { type: string, maxLength: 1048576 }
-                expected_output: { type: string, maxLength: 1048576 }
-                is_hidden: { type: boolean, default: true }
-                score: { type: integer, minimum: 0 }
+      parameters:
+        [
+          {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: integer, format: int64 },
+          },
+        ]
       responses:
-        '201': { description: Đã tạo test }
-        '403': { $ref: '#/components/responses/Error' }
+        "204": { description: Đã lưu trữ }
+        "403": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
   schemas:
+    RegisterResponse:
+      type: object
+      required: [id, email, display_name, role]
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        display_name: { type: string }
+        role: { type: string, enum: [learner, editor, admin] }
     AuthResponse:
       type: object
       required: [access_token, token_type, expires_in, user]
@@ -191,7 +442,14 @@ components:
         access_token: { type: string }
         token_type: { type: string, const: Bearer }
         expires_in: { type: integer, description: Giây }
-        user: { $ref: '#/components/schemas/User' }
+        user: { $ref: "#/components/schemas/User" }
+    RefreshResponse:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, const: Bearer }
+        expires_in: { type: integer, description: Giây }
     User:
       type: object
       properties:
@@ -215,9 +473,20 @@ components:
         examples: { type: array, items: { type: object } }
     ProblemInput:
       type: object
-      required: [slug, title, statement_md, input_description, output_description, constraints_md, difficulty, time_limit_ms, memory_limit_mb]
+      required:
+        [
+          slug,
+          title,
+          statement_md,
+          input_description,
+          output_description,
+          constraints_md,
+          difficulty,
+          time_limit_ms,
+          memory_limit_mb,
+        ]
       properties:
-        slug: { type: string, pattern: '^[a-z0-9-]{3,80}$' }
+        slug: { type: string, pattern: "^[a-z0-9-]{3,80}$" }
         title: { type: string, maxLength: 180 }
         statement_md: { type: string, maxLength: 100000 }
         input_description: { type: string }
@@ -226,13 +495,64 @@ components:
         difficulty: { type: string, enum: [beginner, easy, medium, hard] }
         time_limit_ms: { type: integer, minimum: 100, maximum: 5000 }
         memory_limit_mb: { type: integer, minimum: 32, maximum: 512 }
+        tags:
+          { type: array, maxItems: 30, items: { type: string, maxLength: 40 } }
+        examples:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [input, output]
+            properties:
+              input: { type: string, maxLength: 1048576 }
+              output: { type: string, maxLength: 1048576 }
+              explanation: { type: [string, "null"], maxLength: 10000 }
+        test_cases:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [input, expected_output, is_hidden, score]
+            properties:
+              input: { type: string, maxLength: 1048576 }
+              expected_output: { type: string, maxLength: 1048576 }
+              is_hidden: { type: boolean }
+              score: { type: integer, minimum: 0 }
     ProblemPage:
       type: object
       properties:
-        items: { type: array, items: { $ref: '#/components/schemas/Problem' } }
+        items: { type: array, items: { $ref: "#/components/schemas/Problem" } }
         page: { type: integer }
         page_size: { type: integer }
         total: { type: integer }
+    ProblemCode:
+      type: object
+      required: [language, code]
+      properties:
+        language: { type: string, const: cpp17 }
+        code: { type: string, maxLength: 65536 }
+    ProblemCodeInput:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 65536 }
+    ProblemCodeRunInput:
+      type: object
+      required: [input]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 65536 }
+        input: { type: string, maxLength: 65536 }
+    CodeRunResult:
+      type: object
+      required: [kind, stdout, stderr]
+      properties:
+        kind:
+          type: string
+          enum:
+            [success, compile_error, runtime_error, time_limit, unavailable, error]
+        stdout: { type: string }
+        stderr: { type: string }
+        exit_code: { type: [integer, "null"] }
     Submission:
       type: object
       properties:
@@ -241,11 +561,27 @@ components:
         problem_slug: { type: string }
         language: { type: string, const: cpp17 }
         status: { type: string, enum: [queued, running, finished, cancelled] }
-        verdict: { type: [string, 'null'], enum: [accepted, wrong_answer, compilation_error, runtime_error, time_limit_exceeded, memory_limit_exceeded, output_limit_exceeded, system_error, cancelled, null] }
-        runtime_ms: { type: [integer, 'null'] }
-        memory_kb: { type: [integer, 'null'] }
+        verdict:
+          {
+            type: [string, "null"],
+            enum:
+              [
+                accepted,
+                wrong_answer,
+                compilation_error,
+                runtime_error,
+                time_limit_exceeded,
+                memory_limit_exceeded,
+                output_limit_exceeded,
+                system_error,
+                cancelled,
+                null,
+              ],
+          }
+        runtime_ms: { type: [integer, "null"] }
+        memory_kb: { type: [integer, "null"] }
         created_at: { type: string, format: date-time }
-        finished_at: { type: [string, 'null'], format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
   responses:
     Error:
       description: Lỗi API chuẩn

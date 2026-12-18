@@ -1,6 +1,7 @@
 # Thiết kế hệ thống Online Judge
 
-**Phiên bản:** 1.0 – 20/11/2026  
+**Phiên bản:** 1.1 – 10/12/2026
+
 **Mục tiêu:** bản thiết kế làm hợp đồng để xây dựng MVP Đồ án Cơ sở 2.
 
 ## 1. Tổng quan và phạm vi
@@ -26,7 +27,7 @@ Backend quyết định quyền, không tin vai trò do client gửi. Biên tậ
 
 1. Tài khoản: email duy nhất; mật khẩu băm Argon2id; access token ngắn hạn; refresh token xoay vòng và thu hồi.
 2. Bài tập: slug, tiêu đề, đề bài Markdown, mô tả input/output, ràng buộc, ví dụ, độ khó, giới hạn thời gian/bộ nhớ, trạng thái nháp/đã xuất bản/lưu trữ.
-3. Test case: input/expected output, thứ tự, cờ ẩn, điểm. Nội dung test ẩn không bao giờ trả về cho người học.
+3. Test case: input/expected output, thứ tự, cờ ẩn, điểm. MySQL là nguồn dữ liệu chính của bộ test; worker đọc test từ DB theo đúng phiên bản bài. Nội dung test ẩn không bao giờ trả về cho người học.
 4. Bài nộp: người dùng/bài/phiên bản, ngôn ngữ, mã nguồn, trạng thái, verdict, runtime/memory và thời điểm; mã nguồn bất biến sau khi nhận.
 5. Bộ chấm: biên dịch một lần, chạy từng test trong sandbox; chuẩn hóa CRLF và khoảng trắng cuối dòng, không trim khoảng trắng bên trong dòng.
 6. Kết quả: verdict tổng hợp theo lỗi đầu tiên trong thứ tự test; Accepted khi tất cả test đạt. Compilation Error không có kết quả từng test.
@@ -42,11 +43,11 @@ Backend quyết định quyền, không tin vai trò do client gửi. Biên tậ
 
 ## 5. Kiến trúc
 
-Trình duyệt React + TypeScript gọi HTTPS JSON API Rust/Axum. API dùng SQLx truy cập MySQL 8.4, ghi submission và hàng đợi judge_jobs trong cùng transaction. Worker Rust/Tokio claim job có lease, chuẩn bị workspace riêng và gọi Docker executor. Executor chạy container C++ dùng một lần, trả output và thống kê tài nguyên. Worker ghi verdict vào MySQL.
+Trình duyệt HTML/CSS/JavaScript gọi HTTPS JSON API Rust/Axum. API dùng SQLx truy cập MySQL 8.4, ghi submission và hàng đợi judge_jobs trong cùng transaction. Bài, ví dụ và test chấm được quản lý trong MySQL; mỗi test gắn với phiên bản bài để worker chọn đúng bộ test cho submission. Worker đọc test từ MySQL, không đọc bộ test sản xuất từ tệp cấu hình trong mã nguồn. Worker Rust/Tokio claim job có lease, chuẩn bị workspace riêng và gọi Docker executor. Executor chạy container C++ dùng một lần, trả output và thống kê tài nguyên. Worker ghi verdict vào MySQL.
 
-MVP dùng bảng judge_jobs làm hàng đợi để giảm thành phần; claim bằng transaction và lease, không giữ transaction khi biên dịch/chạy. API không biên dịch/chạy mã. Có thể thêm message broker mà không đổi API contract.
+MVP dùng bảng judge_jobs làm hàng đợi để giảm thành phần; claim bằng transaction và lease, không giữ transaction khi biên dịch/chạy. API không biên dịch/chạy mã trong luồng nộp bài; endpoint chạy thử demo hiện là ngoại lệ tạm thời để kiểm tra nhanh mã C++17. Có thể thêm message broker mà không đổi API contract.
 
-Trách nhiệm: Web xử lý routing, form và trạng thái; API xử lý xác thực, phân quyền, kiểm tra dữ liệu, rate limit, transaction và DTO; worker xử lý claim/retry/finalize idempotent; executor giới hạn tài nguyên và dọn workspace; MySQL là nguồn dữ liệu chính.
+Trách nhiệm: Web xử lý routing, form và trạng thái; API xử lý xác thực, phân quyền, kiểm tra dữ liệu, rate limit, transaction và DTO; worker xử lý claim/retry/finalize idempotent; executor giới hạn tài nguyên và dọn workspace; MySQL là nguồn dữ liệu chính. Refresh token được đặt bằng cookie HttpOnly, Secure, SameSite=Strict; access token ngắn hạn được giữ trong sessionStorage của tab.
 
 ## 6. Luồng nộp và chấm
 
@@ -63,7 +64,7 @@ Trạng thái: Queued → Running → Finished(verdict) hoặc Cancelled. Verdic
 
 ## 7. Mô hình dữ liệu và API
 
-Entity chính trong 02-data-model.sql: users, problems, problem_examples, problem_tags, test_cases, submissions, submission_test_results, judge_jobs, refresh_tokens, audit_logs. Khóa ngoại/index phục vụ tính duy nhất, tra bài, lịch sử và polling. Không cascade xóa submission/audit. Test ẩn chỉ được worker và dịch vụ quản trị cần quyền truy cập.
+Entity chính trong 02-data-model.sql: users, problems, problem_examples, problem_tags, test_cases, submissions, submission_test_results, judge_jobs, refresh_tokens, audit_logs. Khóa ngoại/index phục vụ tính duy nhất, tra bài, lịch sử và polling. Không cascade xóa submission/audit. Test ẩn chỉ được worker và dịch vụ quản trị cần quyền truy cập; API dành cho người học chỉ trả ví dụ công khai, tuyệt đối không trả expected_output của test ẩn. Khi xuất bản/sửa bài, phải giữ phiên bản bộ test gắn với phiên bản bài để submission cũ được chấm đúng dữ liệu đã nhận.
 
 Hợp đồng ở 03-openapi.yaml; prefix /api/v1, bearer JWT, lỗi chung có code, message, request_id và details tùy chọn. Endpoint gồm /auth/*, /me, GET /problems, GET /problems/{slug}, POST /problems/{id}/submissions, /submissions/{id}, /me/submissions, /admin/problems*. Mã HTTP: 200 đọc/cập nhật; 201 tạo; 202 đưa vào hàng đợi; 204 đăng xuất/xóa; 400 dữ liệu sai; 401 xác thực; 403 vai trò/quyền sở hữu; 404 không tìm thấy; 409 xung đột; 413 quá cỡ; 429 giới hạn tốc độ.
 

@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="vi">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#f5f7fb" />
+        <title>Quản lý bài tập · AlgoHub</title>
+        <link rel="stylesheet" href="/assets/auth.css" />
+        <link rel="stylesheet" href="/assets/problem-admin.css" />
+    </head>
+    <body class="home-body author-body">
+        <header class="home-header">
+            <a class="brand" href="/" aria-label="AlgoHub trang chủ"
+                ><span class="brand-mark">&lt;/&gt;</span
+                ><span
+                    >AlgoHub<span class="brand-caption"
+                        >ONLINE JUDGE</span
+                    ></span
+                ></a
+            >
+            <nav class="header-actions" aria-label="Điều hướng chính">
+                <a class="btn btn-secondary" href="/">Trang chủ</a>
+                <a class="btn btn-secondary" href="/account">Tài khoản</a>
+            </nav>
+        </header>
+
+        <!-- Problem List View -->
+        <main class="author-main" id="authorMainList">
+            <section id="authorListView" class="author-card">
+                <div class="author-heading">
+                    <div>
+                        <h1>Quản lý bài tập</h1>
+                        <p>Bản nháp và bài đã xuất bản của bạn.</p>
+                    </div>
+                    <a class="btn btn-primary" href="/admin/problems/new"
+                        >Thêm bài tập</a
+                    >
+                </div>
+                <p
+                    id="authorListStatus"
+                    class="author-status"
+                    role="status"
+                    aria-live="polite"
+                >
+                    Đang tải bài tập…
+                </p>
+                <div class="author-table-wrap">
+                    <table class="author-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Mã bài</th>
+                                <th scope="col">Tên bài</th>
+                                <th scope="col">Độ khó</th>
+                                <th scope="col">Trạng thái</th>
+                                <th scope="col"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="authorProblemList"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+
+        <!-- Problem Form View (LeetCode-style layout) -->
+        <main class="author-main" id="authorMainForm" hidden>
+            <a class="back-link" href="/admin/problems"
+                >Quay lại danh sách</a
+            >
+
+            <!-- Top Toolbar -->
+            <div class="admin-topbar" role="toolbar" aria-label="Thao tác bài tập">
+                <div class="admin-topbar-left">
+                    <h1 id="formTitle" class="admin-topbar-title">Thêm bài tập</h1>
+                    <span id="draftBadge" class="draft-badge" hidden></span>
+                </div>
+                <div class="admin-topbar-center">
+                    <p id="formSubtitle" class="admin-topbar-subtitle">
+                        Tạo bản nháp trước khi xuất bản.
+                    </p>
+                </div>
+                <div class="admin-topbar-right">
+                    <button
+                        id="saveDraft"
+                        class="btn btn-primary"
+                        type="button"
+                        aria-label="Lưu bản nháp (Ctrl+S)"
+                    >
+                        Lưu bản nháp
+                    </button>
+                    <button
+                        id="publishProblem"
+                        class="btn btn-publish"
+                        type="button"
+                        aria-label="Xuất bản bài tập"
+                        disabled
+                    >
+                        Xuất bản
+                    </button>
+                    <button
+                        id="archiveProblem"
+                        class="btn btn-danger"
+                        type="button"
+                        hidden
+                        aria-label="Lưu trữ bài tập"
+                    >
+                        Lưu trữ
+                    </button>
+                </div>
+            </div>
+
+            <p
+                id="authorFormStatus"
+                class="author-status"
+                role="status"
+                aria-live="polite"
+            ></p>
+
+            <!-- Main Grid Layout -->
+            <div class="admin-layout" role="main">
+                <!-- Left Panel: Problem Description -->
+                <section
+                    class="admin-panel admin-panel-desc"
+                    id="descPanel"
+                    aria-label="Đề bài"
+                >
+                    <header class="admin-panel-header">
+                        <div class="admin-panel-tabs" role="tablist">
+                            <button
+                                class="admin-tab-btn active"
+                                role="tab"
+                                aria-selected="true"
+                                data-tab="statement"
+                                aria-controls="panel-statement"
+                            >
+                                Đề bài
+                            </button>
+                            <button
+                                class="admin-tab-btn"
+                                role="tab"
+                                aria-selected="false"
+                                data-tab="input"
+                                aria-controls="panel-input"
+                            >
+                                Đầu vào
+                            </button>
+                            <button
+                                class="admin-tab-btn"
+                                role="tab"
+                                aria-selected="false"
+                                data-tab="output"
+                                aria-controls="panel-output"
+                            >
+                                Đầu ra
+                            </button>
+                            <button
+                                class="admin-tab-btn"
+                                role="tab"
+                                aria-selected="false"
+                                data-tab="constraints"
+                                aria-controls="panel-constraints"
+                            >
+                                Giới hạn
+                            </button>
+                        </div>
+                        <button
+                            class="panel-collapse-btn"
+                            id="collapseDesc"
+                            aria-label="Thu gọn panel Đề bài"
+                            aria-expanded="true"
+                            title="Thu gọn (Ctrl+Shift+[)"
+                        >
+                            ◀
+                        </button>
+                    </header>
+                    <div class="admin-panel-body" id="descPanelBody">
+                        <div
+                            class="admin-tab-panel active"
+                            id="panel-statement"
+                            role="tabpanel"
+                            aria-labelledby="tab-statement"
+                        >
+                            <label for="statementFallback" class="sr-only"
+                                >Nội dung đề (Markdown)</label
+                            >
+                            <div
+                                id="statementEditor"
+                                class="monaco-author-editor"
+                                aria-label="Trình soạn đề bài"
+                            ></div>
+                            <textarea
+                                id="statementFallback"
+                                class="monaco-fallback"
+                                rows="12"
+                                placeholder="Mô tả đề bài bằng Markdown"
+                                required
+                            ></textarea>
+                            <p id="monacoStatus" class="author-help">
+                                Đang tải Monaco Editor…
+                            </p>
+                        </div>
+                        <div
+                            class="admin-tab-panel"
+                            id="panel-input"
+                            role="tabpanel"
+                            aria-labelledby="tab-input"
+                            hidden
+                        >
+                            <label for="inputDescription">Đầu vào</label>
+                            <textarea
+                                id="inputDescription"
+                                rows="8"
+                                required
+                                placeholder="Mô tả định dạng đầu vào…"
+                            ></textarea>
+                        </div>
+                        <div
+                            class="admin-tab-panel"
+                            id="panel-output"
+                            role="tabpanel"
+                            aria-labelledby="tab-output"
+                            hidden
+                        >
+                            <label for="outputDescription">Đầu ra</label>
+                            <textarea
+                                id="outputDescription"
+                                rows="8"
+                                required
+                                placeholder="Mô tả định dạng đầu ra…"
+                            ></textarea>
+                        </div>
+                        <div
+                            class="admin-tab-panel"
+                            id="panel-constraints"
+                            role="tabpanel"
+                            aria-labelledby="tab-constraints"
+                            hidden
+                        >
+                            <label for="constraints">Giới hạn</label>
+                            <textarea
+                                id="constraints"
+                                rows="6"
+                                required
+                                placeholder="Các ràng buộc về độ phức tạp, giới hạn giá trị…"
+                            ></textarea>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Vertical Splitter -->
+                <div
+                    class="admin-splitter admin-splitter-y"
+                    id="splitterY"
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label="Thay đổi tỷ lệ panel"
+                    tabindex="0"
+                ></div>
+
+                <!-- Right Column: Code & Tests -->
+                <div class="admin-right-column" id="rightColumn">
+                    <!-- Code Panel -->
+                    <section
+                        class="admin-panel admin-panel-code"
+                        id="codePanel"
+                        aria-label="Mã nguồn"
+                    >
+                        <header class="admin-panel-header">
+                            <div class="admin-panel-tabs" role="tablist">
+                                <button
+                                    class="admin-tab-btn active"
+                                    role="tab"
+                                    aria-selected="true"
+                                    data-tab="starter"
+                                    aria-controls="panel-starter"
+                                >
+                                    Solution.cpp
+                                </button>
+                                <button
+                                    class="admin-tab-btn"
+                                    role="tab"
+                                    aria-selected="false"
+                                    data-tab="driver"
+                                    aria-controls="panel-driver"
+                                >
+                                    main.cpp
+                                </button>
+                            </div>
+                            <div class="admin-panel-header-right">
+                                <span class="code-mode-hint" id="codeModeHint">
+                                    LeetCode: học viên chỉ sửa Solution.cpp
+                                </span>
+                                <button
+                                    class="panel-collapse-btn"
+                                    id="collapseCode"
+                                    aria-label="Thu gọn panel Mã nguồn"
+                                    aria-expanded="true"
+                                    title="Thu gọn (Ctrl+Shift+])"
+                                >
+                                    ▶
+                                </button>
+                            </div>
+                        </header>
+                        <div class="admin-panel-body" id="codePanelBody">
+                            <div
+                                class="admin-tab-panel active"
+                                id="panel-starter"
+                                role="tabpanel"
+                                aria-labelledby="tab-starter"
+                            >
+                                <label for="starterCodeInput" class="sr-only"
+                                    >Solution.cpp (Mã khởi tạo cho học viên)</label
+                                >
+                                <textarea
+                                    id="starterCodeInput"
+                                    class="code-snippet-input"
+                                    rows="18"
+                                    spellcheck="false"
+                                    placeholder="class Solution { ... };"
+                                ></textarea>
+                            </div>
+                            <div
+                                class="admin-tab-panel"
+                                id="panel-driver"
+                                role="tabpanel"
+                                aria-labelledby="tab-driver"
+                                hidden
+                            >
+                                <label for="driverCodeInput" class="sr-only"
+                                    >main.cpp (Driver đọc test và gọi Solution)</label
+                                >
+                                <textarea
+                                    id="driverCodeInput"
+                                    class="code-snippet-input"
+                                    rows="18"
+                                    spellcheck="false"
+                                    placeholder='#include "Solution.cpp"'
+                                ></textarea>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Horizontal Splitter -->
+                    <div
+                        class="admin-splitter admin-splitter-x"
+                        id="splitterX"
+                        role="separator"
+                        aria-orientation="horizontal"
+                        aria-label="Thay đổi tỷ lệ Code/Test"
+                        tabindex="0"
+                    ></div>
+
+                    <!-- Tests Panel -->
+                    <section
+                        class="admin-panel admin-panel-tests"
+                        id="testsPanel"
+                        aria-label="Bộ test"
+                    >
+                        <header class="admin-panel-header">
+                            <h2 class="admin-panel-title">Bộ test chấm (lưu bằng tệp)</h2>
+                            <div class="admin-panel-header-right">
+                                <div class="test-toolbar-actions">
+                                    <input
+                                        id="importTestFiles"
+                                        type="file"
+                                        multiple
+                                        accept=".in,.inp,.out,.ans,.txt"
+                                        hidden
+                                    />
+                                    <button
+                                        id="importTestFilesBtn"
+                                        class="btn btn-secondary"
+                                        type="button"
+                                    >
+                                        Chọn file test (.in / .out)
+                                    </button>
+                                    <button
+                                        id="addTest"
+                                        class="btn btn-secondary"
+                                        type="button"
+                                    >
+                                        Thêm test
+                                    </button>
+                                </div>
+                                <button
+                                    class="panel-collapse-btn"
+                                    id="collapseTests"
+                                    aria-label="Thu gọn panel Bộ test"
+                                    aria-expanded="true"
+                                    title="Thu gọn"
+                                >
+                                    ▶
+                                </button>
+                            </div>
+                        </header>
+                        <div class="admin-panel-body" id="testsPanelBody">
+                            <div
+                                id="testDropzone"
+                                class="test-file-dropzone"
+                                tabindex="0"
+                            >
+                                <p class="author-help">
+                                    Kéo thả hoặc bấm <strong>Chọn file test (.in / .out)</strong> để nạp nhiều cặp tệp cùng lúc (tự ghép theo tên tệp, ví dụ <code>01.in</code> + <code>01.out</code> hoặc <code>1.inp</code> + <code>1.out</code>). Khi lưu bài, các tệp được ghi vào <code>Solution/problems/&lt;id&gt;/tests/v&lt;version&gt;/</code>. Cần ít nhất một test ẩn để xuất bản.
+                                </p>
+                            </div>
+                            <div id="testList" class="author-repeat-list"></div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <!-- Publish Readiness (floating or bottom) -->
+            <aside
+                id="publishReadiness"
+                class="publish-readiness"
+                aria-live="polite"
+            >
+                <div class="readiness-heading">
+                    <div>
+                        <h2>Điều kiện xuất bản</h2>
+                        <p>Hoàn tất cả ba mục trước khi công khai bài.</p>
+                    </div>
+                </div>
+                <ul>
+                    <li data-readiness="statement">
+                        <span class="readiness-mark" aria-hidden="true">·</span>
+                        <span>Đề bài, mô tả đầu vào, đầu ra và giới hạn</span>
+                    </li>
+                    <li data-readiness="example">
+                        <span class="readiness-mark" aria-hidden="true">·</span>
+                        <span>Ít nhất một ví dụ có đủ đầu vào và đầu ra</span>
+                    </li>
+                    <li data-readiness="hidden-test">
+                        <span class="readiness-mark" aria-hidden="true">·</span>
+                        <span>Ít nhất một test ẩn có đủ dữ liệu và đáp án</span>
+                    </li>
+                </ul>
+            </aside>
+
+            <!-- Problem Info Section (collapsed at bottom) -->
+            <section class="author-section" id="problemInfoSection">
+                <h2>Thông tin bài tập</h2>
+                <div class="author-fields author-fields-two">
+                    <div>
+                        <label for="slug">Mã bài</label
+                        ><input
+                            id="slug"
+                            name="slug"
+                            required
+                            maxlength="80"
+                            pattern="[a-z0-9-]{3,80}"
+                            placeholder="vi-du-bai-toan"
+                        />
+                    </div>
+                    <div>
+                        <label for="title">Tên bài</label
+                        ><input
+                            id="title"
+                            name="title"
+                            required
+                            maxlength="180"
+                            placeholder="Tên bài tập"
+                        />
+                    </div>
+                    <div>
+                        <label for="difficulty">Độ khó</label
+                        ><select id="difficulty" name="difficulty">
+                            <option value="beginner">Nhập môn</option>
+                            <option value="easy">Dễ</option>
+                            <option value="medium">Trung bình</option>
+                            <option value="hard">Khó</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="timeLimit"
+                            >Giới hạn thời gian (ms)</label
+                        ><input
+                            id="timeLimit"
+                            name="time_limit_ms"
+                            type="number"
+                            min="100"
+                            max="5000"
+                            value="1000"
+                            required
+                        />
+                    </div>
+                    <div>
+                        <label for="memoryLimit"
+                            >Giới hạn bộ nhớ (MB)</label
+                        ><input
+                            id="memoryLimit"
+                            name="memory_limit_mb"
+                            type="number"
+                            min="32"
+                            max="512"
+                            value="128"
+                            required
+                        />
+                    </div>
+                    <div>
+                        <label for="tags"
+                            >Chủ đề, phân cách bằng dấu phẩy</label
+                        ><input
+                            id="tags"
+                            name="tags"
+                            maxlength="500"
+                            placeholder="mảng, vòng lặp"
+                        />
+                    </div>
+                    <div class="field-span">
+                        <label for="judgeMode">Chế độ chấm bài</label>
+                        <select id="judgeMode" name="judge_mode">
+                            <option value="leetcode">
+                                LeetCode (học viên viết Solution.cpp, server ghép main.cpp)
+                            </option>
+                            <option value="stdio">
+                                Truyền thống (học viên tự viết hàm main() đọc stdin/stdout)
+                            </option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Examples Section (collapsed at bottom) -->
+            <section class="author-section" id="examplesSection">
+                <div class="section-heading">
+                    <h2>Ví dụ công khai</h2>
+                    <button
+                        id="addExample"
+                        class="btn btn-secondary"
+                        type="button"
+                    >
+                        Thêm ví dụ
+                    </button>
+                </div>
+                <div id="exampleList" class="author-repeat-list"></div>
+            </section>
+        </main>
+
+        <footer class="home-footer">
+            AlgoHub · Luyện tập từng bước, tiến bộ mỗi ngày
+        </footer>
+
+        <script src="/assets/problem-admin.js" defer></script>
+    </body>
+</html>

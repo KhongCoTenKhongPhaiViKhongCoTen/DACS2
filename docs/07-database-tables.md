@@ -8,11 +8,13 @@ Tài liệu này giải thích vai trò của từng bảng trong thiết kế c
 erDiagram
     USERS ||--o{ PROBLEMS : "tạo"
     USERS ||--o{ SUBMISSIONS : "gửi"
+    USERS ||--o{ PROBLEM_CODE_DRAFTS : "lưu bản nháp"
     USERS ||--o{ REFRESH_TOKENS : "sở hữu"
     USERS o|--o{ AUDIT_LOGS : "thực hiện"
 
     PROBLEMS ||--o{ PROBLEM_EXAMPLES : "có ví dụ"
     PROBLEMS ||--o{ PROBLEM_TAGS : "được gắn nhãn"
+    PROBLEMS ||--o{ PROBLEM_CODE_DRAFTS : "có bản nháp code"
     PROBLEMS ||--o{ TEST_CASES : "có bộ test"
     PROBLEMS ||--o{ SUBMISSIONS : "nhận bài nộp"
 
@@ -50,9 +52,16 @@ erDiagram
         varchar tag PK
     }
 
+    PROBLEM_CODE_DRAFTS {
+        bigint user_id PK, FK
+        bigint problem_id PK, FK
+        text source_code
+    }
+
     TEST_CASES {
         bigint id PK
         bigint problem_id FK
+        int problem_version
         smallint ordinal
         text input_text
         text expected_output
@@ -113,7 +122,8 @@ erDiagram
 | problems | Lưu bài tập: đề bài, độ khó, giới hạn thời gian/bộ nhớ, chủ sở hữu và trạng thái xuất bản. | Bài “Tổng hai số”, giới hạn 1000 ms, trạng thái published |
 | problem_examples | Lưu ví dụ input/output công khai được hiển thị cùng đề bài. | Input 2 3, output 5 |
 | problem_tags | Liên kết bài tập với các nhãn chủ đề để lọc và tìm kiếm. Mỗi cặp bài-nhãn là duy nhất. | Bài 12 có nhãn mảng |
-| test_cases | Lưu input và output mong đợi để worker chấm bài. Cờ is_hidden phân biệt test công khai và test ẩn. | Input kiểm thử, đáp án mong đợi, cờ ẩn |
+| problem_code_drafts | Lưu bản nháp C++17 theo từng người dùng và bài tập để lấy lại khi mở trang giải bài. Đây không phải bài nộp chính thức. | Source C++17 đang soạn của user 7 cho bài 12 |
+| test_cases | Nguồn dữ liệu chính của bộ chấm: lưu input, output mong đợi, phiên bản bài, thứ tự, điểm và cờ ẩn. Worker đọc theo cặp bài/phiên bản; API học viên không được trả test ẩn hoặc output mong đợi. | Input kiểm thử, đáp án mong đợi, cờ ẩn |
 | submissions | Lưu mỗi lần người học nộp mã nguồn, cùng bài tập, phiên bản đề, ngôn ngữ, trạng thái và verdict tổng hợp. | Source C++17, queued, accepted |
 | submission_test_results | Lưu kết quả chạy từng test cho một submission, gồm verdict và số liệu thời gian/bộ nhớ. Không lưu nội dung test ẩn trong bảng này. | Test số 2 trả wrong_answer, chạy 14 ms |
 | judge_jobs | Theo dõi công việc chờ worker xử lý: trạng thái queue, số lần thử, lease và lỗi hạ tầng gần nhất. Mỗi submission có tối đa một job. | Job queued, đang được worker giữ lease |
@@ -125,10 +135,10 @@ erDiagram
 1. Người học và biên tập viên có tài khoản trong users.
 2. Biên tập viên tạo bài trong problems, bổ sung ví dụ, nhãn và test ở các bảng liên quan.
 3. Khi người học nộp mã nguồn, hệ thống tạo bản ghi submissions và một judge_jobs.
-4. Worker lấy test từ test_cases, chạy mã nguồn rồi lưu kết quả từng test ở submission_test_results.
+4. Worker lấy đúng phiên bản test từ MySQL (`test_cases`), chạy mã nguồn rồi lưu kết quả từng test ở `submission_test_results`. Bộ test không nằm trong tệp cấu hình của ứng dụng.
 5. Worker cập nhật verdict tổng hợp trên submissions; giao diện đọc bản ghi này để hiển thị lịch sử.
 6. Các thay đổi quản trị được ghi ở audit_logs; phiên đăng nhập có thể được quản lý qua refresh_tokens.
 
-## Phạm vi đã triển khai
+## Phạm vi triển khai
 
-Trong mã nguồn backend hiện tại, migration đầu tiên mới tạo bảng users. Các bảng còn lại là một phần của thiết kế mục tiêu và sẽ được bổ sung theo từng tính năng. Refresh token, audit log và phân quyền editor/admin chưa được triển khai ở backend hiện tại.
+Schema mục tiêu được mô tả trong migration tại `rs_judge/migrations/`; tài liệu schema này không đồng nghĩa mọi luồng đã có trong ứng dụng. Đối chiếu `docs/08-agent-guide.md` và mã nguồn trước khi khẳng định tính năng CRUD test, gửi bài hoặc worker đã hoàn tất. Thiết kế worker cần phiên bản hóa bộ test để mỗi submission luôn được chấm trên đúng dữ liệu của phiên bản bài đã nộp.
