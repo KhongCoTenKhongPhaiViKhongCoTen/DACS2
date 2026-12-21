@@ -33,6 +33,10 @@ const testCaseScrollArea = document.getElementById("testCaseScrollArea");
 const sampleCaseHeader = document.getElementById("sampleCaseHeader");
 const addTestCaseButton = document.getElementById("addTestCase");
 const leetcodeCaseFields = document.getElementById("leetcodeCaseFields");
+const namedLeetcodeCaseFields = document.getElementById(
+  "namedLeetcodeCaseFields",
+);
+const namedCaseInputStatus = document.getElementById("namedCaseInputStatus");
 const caseNumsInput = document.getElementById("caseNums");
 const caseTargetInput = document.getElementById("caseTarget");
 const rawCaseInputBlock = document.getElementById("rawCaseInputBlock");
@@ -357,6 +361,10 @@ function starterCode() {
   return `#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    \n    return 0;\n}`;
 }
 
+function isIncompatibleLeetCodeDraft(problem, code) {
+  return problem.judge_mode === "leetcode" && /\bint\s+main\s*\(/.test(code);
+}
+
 function getEditorCode() {
   return codeEditor ? codeEditor.getValue() : codeFallback.value;
 }
@@ -388,7 +396,7 @@ async function fetchSavedCode(slug) {
 }
 
 async function saveCodeToServer(slug, code) {
-  if (!isAuthenticated() || !code.trim()) return;
+  if (!isAuthenticated() || !code.trim()) return false;
   editorStatus.textContent = "Đang lưu mã…";
   try {
     const response = await apiFetch(
@@ -401,14 +409,16 @@ async function saveCodeToServer(slug, code) {
     if (response.status === 401) {
       clearSession();
       window.location.replace("/login?expired=1");
-      return;
+      return false;
     }
     editorStatus.textContent = response.ok
       ? "Đã lưu bản nháp trên tài khoản."
       : "Không lưu được lên server; đã lưu trên thiết bị.";
+    return response.ok;
   } catch {
     editorStatus.textContent =
       "Không kết nối được server; đã lưu trên thiết bị.";
+    return false;
   }
 }
 
@@ -430,20 +440,46 @@ async function setupCodeEditor(problem) {
   currentCodeKey = `algohub_code_${problem.slug}_${problem.judge_mode || "stdio"}`;
 
   let initialCode = starterCode();
+  let replaceIncompatibleDraft = false;
   try {
-    initialCode = localStorage.getItem(currentCodeKey) || initialCode;
+    const localCode = localStorage.getItem(currentCodeKey);
+    if (localCode) {
+      if (isIncompatibleLeetCodeDraft(problem, localCode)) {
+        replaceIncompatibleDraft = true;
+      } else {
+        initialCode = localCode;
+      }
+    }
   } catch {}
 
   const serverCode = await fetchSavedCode(problem.slug);
-  let oldDraftWarning = false;
   if (serverCode) {
-    if (problem.judge_mode === "leetcode" && /\bint\s+main\s*\(/.test(serverCode)) {
-      oldDraftWarning = true;
+    if (isIncompatibleLeetCodeDraft(problem, serverCode)) {
+      replaceIncompatibleDraft = true;
+    } else {
+      replaceIncompatibleDraft = false;
+      initialCode = serverCode;
+      try {
+        localStorage.setItem(currentCodeKey, initialCode);
+      } catch {}
     }
-    initialCode = serverCode;
-    try {
-      localStorage.setItem(currentCodeKey, initialCode);
-    } catch {}
+  }
+  let draftStatus = "";
+  if (replaceIncompatibleDraft) {
+    if (isIncompatibleLeetCodeDraft(problem, initialCode)) {
+      draftStatus =
+        "Mẫu Solution LeetCode chưa hợp lệ; hãy báo editor kiểm tra cấu hình bài.";
+    } else {
+      try {
+        localStorage.setItem(currentCodeKey, initialCode);
+      } catch {}
+      const saved = isAuthenticated()
+        ? await saveCodeToServer(problem.slug, initialCode)
+        : true;
+      draftStatus = saved
+        ? ""
+        : "Đang dùng mẫu LeetCode; chưa thể cập nhật nháp trên tài khoản.";
+    }
   }
   codeFallback.value = initialCode;
 
@@ -511,11 +547,11 @@ async function setupCodeEditor(problem) {
     codeEditor.onDidChangeModelContent(() => {
       handleCodeChange(codeEditor.getValue());
     });
-    editorStatus.textContent = oldDraftWarning
-      ? "Bản nháp cũ có hàm main(); bấm Đặt lại mã để lấy mẫu Solution LeetCode."
-      : isAuthenticated()
+    editorStatus.textContent =
+      draftStatus ||
+      (isAuthenticated()
         ? "Đã sẵn sàng · Mã tự động lưu trên tài khoản."
-        : "Mã được lưu trên thiết bị này.";
+        : "Mã được lưu trên thiết bị này.");
   } catch {
     codeEditorHost.hidden = true;
     codeFallback.hidden = false;
@@ -579,6 +615,48 @@ function parseTwoSumSourceInput(input) {
     return { error: "Mảng nums và target phải chứa các số nguyên hợp lệ." };
   }
   return { nums, target };
+}
+
+function parseLeetCodeNamedInput(input) {
+  const lines = String(input ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!lines.length) return null;
+
+  const fields = [];
+  for (const line of lines) {
+    const match = /^([a-z_]\w*)\s*=\s*(.+)$/i.exec(line);
+    if (!match) return null;
+    const value = match[2].trim();
+    fields.push({
+      name: match[1],
+      value,
+      isCollection: /^[\[{]/.test(value),
+    });
+  }
+  return fields;
+}
+
+function namedLeetCodeFieldTemplate(problem) {
+  if (problem?.judge_mode !== "leetcode" || isTwoSumLeetCode(problem)) {
+    return null;
+  }
+  for (const example of problem.examples || []) {
+    const fields = parseLeetCodeNamedInput(example.input);
+    if (fields) {
+      return fields.map(({ name, isCollection }) => ({
+        name,
+        value: "",
+        isCollection,
+      }));
+    }
+  }
+  return null;
+}
+
+function formatNamedLeetCodeInput(fields) {
+  return fields.map(({ name, value }) => `${name} = ${value.trim()}`).join("\n");
 }
 
 function formatTestCaseSource(testCase) {
@@ -659,14 +737,21 @@ function normalizeNumsField(value) {
 
 function createTestCase(problem, example, isSample) {
   const input = String(example.input ?? "");
-  const parsed = isTwoSumLeetCode(problem) ? parseTwoSumInput(input) : null;
-  const structured = isTwoSumLeetCode(problem) && (!isSample || Boolean(parsed));
+  const isTwoSumProblem = isTwoSumLeetCode(problem);
+  const parsed = isTwoSumProblem ? parseTwoSumInput(input) : null;
+  const namedFields =
+    !isTwoSumProblem && problem?.judge_mode === "leetcode"
+      ? parseLeetCodeNamedInput(input) ||
+        (!input.trim() ? namedLeetCodeFieldTemplate(problem) : null)
+      : null;
+  const structured = isTwoSumProblem && (!isSample || Boolean(parsed));
   const testCase = {
     input,
     expectedInput: isSample ? input : "",
     output: String(example.output ?? ""),
     isSample,
     structured,
+    namedFields,
     nums: parsed ? parsed.nums.join(", ") : "",
     target: parsed ? String(parsed.target) : "",
     sourceText: input,
@@ -757,27 +842,87 @@ function renderTestCaseTabs() {
   });
 }
 
+function renderNamedLeetCodeFields(fields) {
+  namedLeetcodeCaseFields.replaceChildren();
+  for (const field of fields) {
+    const label = document.createElement("label");
+    const title = document.createElement("span");
+    title.textContent = `${field.name} =`;
+
+    const isCollection =
+      field.isCollection || /^[\[{]/.test(field.value.trim());
+    const input = document.createElement(isCollection ? "textarea" : "input");
+    input.value = field.value;
+    input.spellcheck = false;
+    input.setAttribute("aria-label", field.name);
+    input.dataset.namedParameter = field.name;
+    if (isCollection) {
+      input.rows = 2;
+    } else {
+      input.type = "text";
+    }
+
+    label.append(title, input);
+    namedLeetcodeCaseFields.append(label);
+  }
+}
+
+function updateNamedLeetCodeTestCase() {
+  const testCase = getActiveTestCase();
+  if (!testCase?.namedFields) return;
+
+  const fieldTypes = new Map(
+    testCase.namedFields.map((field) => [field.name, field.isCollection]),
+  );
+  testCase.namedFields = [
+    ...namedLeetcodeCaseFields.querySelectorAll("[data-named-parameter]"),
+  ].map((input) => ({
+    name: input.dataset.namedParameter,
+    value: input.value.trim(),
+    isCollection:
+      fieldTypes.get(input.dataset.namedParameter) ||
+      input instanceof HTMLTextAreaElement,
+  }));
+  testCase.input = formatNamedLeetCodeInput(testCase.namedFields);
+  runInput.value = testCase.input;
+
+  const isIncomplete = testCase.namedFields.some((field) => !field.value);
+  namedCaseInputStatus.textContent = isIncomplete
+    ? "Hãy điền đầy đủ các tham số của testcase."
+    : "";
+  namedCaseInputStatus.hidden = !isIncomplete;
+}
+
 function renderTestCaseInput() {
   const testCase = getActiveTestCase();
   if (!testCase) return;
 
-  const structured = isTwoSumLeetCode(currentProblem) && testCase.structured;
-  sampleCaseHeader.hidden = structured && sourceMode;
-  leetcodeCaseFields.hidden = !structured || sourceMode;
-  rawCaseInputBlock.hidden = structured && !sourceMode;
-  toggleSourceModeButton.hidden = !structured;
-  sampleSourceFooter.hidden = !structured;
+  const twoSumStructured =
+    isTwoSumLeetCode(currentProblem) && testCase.structured;
+  const namedStructured = Boolean(testCase.namedFields?.length);
+  sampleCaseHeader.hidden = twoSumStructured && sourceMode;
+  leetcodeCaseFields.hidden = !twoSumStructured || sourceMode;
+  namedLeetcodeCaseFields.hidden = !namedStructured;
+  namedCaseInputStatus.hidden = true;
+  rawCaseInputBlock.hidden =
+    (twoSumStructured && !sourceMode) || namedStructured;
+  toggleSourceModeButton.hidden = !twoSumStructured;
+  sampleSourceFooter.hidden = !twoSumStructured;
   toggleSourceModeButton.setAttribute("aria-pressed", String(sourceMode));
   caseInputStatus.textContent = "";
   caseInputStatus.hidden = true;
 
-  if (structured) {
+  if (twoSumStructured) {
     caseNumsInput.value = formatNumsField(testCase.nums);
     caseTargetInput.value = testCase.target;
     rawCaseInputHeading.textContent = "Source";
     runInput.value = sourceMode
       ? formatAllTestCasesSource(currentTestCases)
       : testCase.sourceText;
+  } else if (namedStructured) {
+    renderNamedLeetCodeFields(testCase.namedFields);
+    rawCaseInputHeading.textContent = "Source";
+    runInput.value = testCase.input;
   } else {
     rawCaseInputHeading.textContent = "Đầu vào";
     runInput.value = testCase.input;
@@ -863,6 +1008,17 @@ function getSerializedActiveTestInput() {
   const activeCase = getActiveTestCase();
   if (!activeCase) {
     return { input: "", error: "Chưa có testcase để chạy." };
+  }
+
+  if (activeCase.namedFields?.length) {
+    updateNamedLeetCodeTestCase();
+    if (activeCase.namedFields.some((field) => !field.value)) {
+      return {
+        input: "",
+        error: "Hãy điền đầy đủ các tham số của testcase.",
+      };
+    }
+    return serializeRunInput(currentProblem, activeCase.input);
   }
 
   if (isTwoSumLeetCode(currentProblem) && activeCase.structured) {
@@ -1033,6 +1189,7 @@ tabTestResultBtn.addEventListener("click", () => switchTestTab("result"));
 addTestCaseButton.addEventListener("click", addTestCase);
 caseNumsInput.addEventListener("input", updateStructuredTestCase);
 caseTargetInput.addEventListener("input", updateStructuredTestCase);
+namedLeetcodeCaseFields.addEventListener("input", updateNamedLeetCodeTestCase);
 runInput.addEventListener("input", updateSourceTestCase);
 toggleSourceModeButton.addEventListener("click", toggleSourceMode);
 
@@ -1385,6 +1542,7 @@ document.getElementById("logoutButton").addEventListener("click", async () => {
 function setGuestHeader() {
   document.getElementById("headerUser").textContent = "";
   document.getElementById("manageProblemsLink").hidden = true;
+  document.getElementById("manageUsersLink").hidden = true;
   document.getElementById("accountLink").hidden = true;
   document.getElementById("logoutButton").hidden = true;
   document.getElementById("loginLink").hidden = false;
@@ -1423,12 +1581,13 @@ function setGuestHeader() {
 
   try {
     const user = JSON.parse(storedUser);
-    document.getElementById("welcomeName").textContent =
-      user.display_name || "bạn";
     document.getElementById("headerUser").textContent =
       user.display_name || user.email;
     if (["editor", "admin"].includes(user.role)) {
       document.getElementById("manageProblemsLink").hidden = false;
+    }
+    if (user.role === "admin") {
+      document.getElementById("manageUsersLink").hidden = false;
     }
 
     if (match) {

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="vi">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#f5f7fb" />
+        <title>Quản lý tài khoản · AlgoHub</title>
+        <link rel="stylesheet" href="/assets/auth.css" />
+        <link rel="stylesheet" href="/assets/user-admin.css" />
+    </head>
+    <body class="home-body user-admin-body">
+        <header class="home-header">
+            <a class="brand" href="/" aria-label="AlgoHub trang chủ">
+                <span class="brand-mark">&lt;/&gt;</span>
+                <span>AlgoHub<span class="brand-caption">ONLINE JUDGE</span></span>
+            </a>
+            <nav class="header-actions" aria-label="Điều hướng chính">
+                <a class="btn btn-secondary" href="/">Trang chủ</a>
+                <a class="btn btn-secondary" href="/account">Tài khoản</a>
+            </nav>
+        </header>
+
+        <main class="author-main">
+            <section class="author-card">
+                <div class="author-heading">
+                    <div>
+                        <h1>Quản lý tài khoản</h1>
+                        <p>Tìm kiếm người dùng, thay đổi vai trò hoặc trạng thái.</p>
+                    </div>
+                </div>
+
+                <form id="searchForm" class="user-admin-filter">
+                    <label class="sr-only" for="searchInput">Tìm theo email hoặc tên</label>
+                    <input
+                        id="searchInput"
+                        type="search"
+                        maxlength="100"
+                        placeholder="Email hoặc tên hiển thị"
+                    />
+                    <button class="btn btn-primary" type="submit">Tìm kiếm</button>
+                    <button class="btn btn-secondary" id="clearSearch" type="button">
+                        Xóa lọc
+                    </button>
+                </form>
+
+                <p id="userAdminStatus" class="author-status" role="status" aria-live="polite">
+                    Đang tải tài khoản…
+                </p>
+
+                <div class="author-table-wrap">
+                    <table class="author-table user-admin-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">ID</th>
+                                <th scope="col">Người dùng</th>
+                                <th scope="col">Email</th>
+                                <th scope="col">Vai trò</th>
+                                <th scope="col">Trạng thái</th>
+                                <th scope="col">Ngày tạo (UTC)</th>
+                                <th scope="col">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userAdminList"></tbody>
+                    </table>
+                </div>
+
+                <nav class="user-admin-pagination" aria-label="Phân trang tài khoản">
+                    <button class="btn btn-secondary" id="previousPage" type="button">
+                        Trước
+                    </button>
+                    <span id="pageLabel" aria-live="polite"></span>
+                    <button class="btn btn-secondary" id="nextPage" type="button">
+                        Sau
+                    </button>
+                </nav>
+
+                <p class="user-admin-note">
+                    Tài khoản gốc không thể sửa quyền/trạng thái; cũng không thể tự khóa hoặc vô hiệu hóa quản trị viên cuối cùng.
+                </p>
+            </section>
+        </main>
+
+        <script src="/assets/user-admin.js" defer></script>
+    </body>
+</html>

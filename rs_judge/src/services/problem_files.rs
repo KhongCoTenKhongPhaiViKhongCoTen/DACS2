@@ -93,11 +93,11 @@ pub fn read_workspace_files(
 
 pub fn save_workspace_file(
     problem_id: u64,
-    slug: Option<&str>,
     name: &str,
     content: &str,
 ) -> std::io::Result<()> {
-    let dir = ensure_workspace(problem_id, slug)?;
+    let dir = problem_dir(problem_id);
+    std::fs::create_dir_all(&dir)?;
     std::fs::write(dir.join(name), normalize_lf(content))
 }
 
@@ -140,6 +140,13 @@ pub fn remove_version_tests(problem_id: u64, version: u32) {
         .join(format!("v{version}"));
     if dir.exists() {
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+pub fn remove_workspace(problem_id: u64) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(problem_dir(problem_id)) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        result => result,
     }
 }
 

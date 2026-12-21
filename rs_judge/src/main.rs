@@ -10,7 +10,7 @@ use axum::{
     http::{Request, StatusCode},
     middleware::Next,
     response::Response,
-    routing::{get, patch, post, put},
+    routing::{delete, get, patch, post, put},
 };
 use sqlx::{Row, mysql::MySqlPoolOptions};
 
@@ -54,6 +54,7 @@ fn build_router(state: state::AppState) -> Router {
         .route("/login", get(handlers::web::login))
         .route("/register", get(handlers::web::register))
         .route("/account", get(handlers::web::account))
+        .route("/admin/users", get(handlers::web::user_admin))
         .route("/problems", get(handlers::web::problems))
         .route("/problems/{slug}", get(handlers::web::index))
         .route("/admin/problems", get(handlers::web::problem_admin))
@@ -67,6 +68,14 @@ fn build_router(state: state::AppState) -> Router {
         .route("/assets/register.js", get(handlers::web::register_script))
         .route("/assets/home.js", get(handlers::web::home_script))
         .route("/assets/account.js", get(handlers::web::account_script))
+        .route(
+            "/assets/user-admin.js",
+            get(handlers::web::user_admin_script),
+        )
+        .route(
+            "/assets/user-admin.css",
+            get(handlers::web::user_admin_stylesheet),
+        )
         .route(
             "/assets/problem-admin.js",
             get(handlers::web::problem_admin_script),
@@ -116,8 +125,18 @@ fn build_router(state: state::AppState) -> Router {
             get(handlers::problem_admin::list).post(handlers::problem_admin::create),
         )
         .route(
+            "/api/v1/admin/users",
+            get(handlers::user_admin::list),
+        )
+        .route(
+            "/api/v1/admin/users/{user_id}",
+            patch(handlers::user_admin::update),
+        )
+        .route(
             "/api/v1/admin/problems/{id}",
-            get(handlers::problem_admin::get).put(handlers::problem_admin::update),
+            get(handlers::problem_admin::get)
+                .put(handlers::problem_admin::update)
+                .delete(handlers::problem_admin::delete),
         )
         .route(
             "/api/v1/admin/problems/{id}/publish",
@@ -182,29 +201,37 @@ async fn auth_middleware(
         .parse::<u64>()
         .map_err(|_| (StatusCode::UNAUTHORIZED, "Token không hợp lệ"))?;
 
-    // Kiểm tra user còn active
-    let user = sqlx::query("SELECT status FROM users WHERE id = ? LIMIT 1")
+    // Đọc vai trò hiện tại từ database để thay đổi quyền có hiệu lực ngay.
+    let user = sqlx::query("SELECT role, status FROM users WHERE id = ? LIMIT 1")
         .bind(user_id as i64)
         .fetch_optional(&state.db)
         .await
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Lỗi database"))?;
 
-    let is_active = user
-        .and_then(|u| u.try_get::<String, _>("status").ok())
-        .is_some_and(|status| status == "active");
-
-    if !is_active {
+    let Some(user) = user else {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            "Tài khoản không tồn tại hoặc đã bị khóa",
+        ));
+    };
+    let status = user
+        .try_get::<String, _>("status")
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Lỗi database"))?;
+    if status != "active" {
         return Err((
             StatusCode::UNAUTHORIZED,
             "Tài khoản không tồn tại hoặc đã bị khóa",
         ));
     }
+    let role = user
+        .try_get::<String, _>("role")
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Lỗi database"))?;
 
     // Thêm user info vào request extensions để handler dùng
     req.extensions_mut()
         .insert(crate::services::auth::AuthUser {
             user_id,
-            role: claims.role,
+            role,
         });
 
     Ok(next.run(req).await)

@@ -80,7 +80,7 @@ Hợp đồng ở 03-openapi.yaml; prefix /api/v1, bearer JWT, lỗi chung có c
 
 ## 9. Kiểm tra dữ liệu và quan sát
 
-- Email chuẩn hóa chữ thường và duy nhất; mật khẩu tối thiểu 12 ký tự, tối đa 128 byte.
+- Email chuẩn hóa chữ thường và duy nhất; mật khẩu tối thiểu 8 ký tự, tối đa 128 byte.
 - Slug theo mẫu [a-z0-9-], dài 3–80; sanitize Markdown. Source 1–65536 byte; chỉ C++17; không nhận compiler flags/tên file từ user.
 - Thời gian 100–5000 ms, bộ nhớ 32–512 MiB; bài xuất bản phải có đề, mô tả input/output, ít nhất một test và slug duy nhất.
 - Structured logs có request_id/submission_id/job_id/duration/verdict, loại PII/source/test. Metrics API latency/errors, DB pool, queue depth/age, job retry, compile/run duration, container failure.

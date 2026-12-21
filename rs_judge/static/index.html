@@ -32,6 +32,12 @@
                     href="/admin/problems"
                     hidden
                     >Quản lý bài</a
+                ><a
+                    id="manageUsersLink"
+                    class="btn btn-secondary"
+                    href="/admin/users"
+                    hidden
+                    >Quản lý tài khoản</a
                 ><a id="accountLink" href="/account" class="btn btn-secondary"
                     >Tài khoản</a
                 ><button id="logoutButton" class="logout-button" type="button">
@@ -44,17 +50,6 @@
         </header>
         <main>
             <div id="catalogView" class="home-main">
-                <section class="welcome-card">
-                    <div>
-                        <p class="eyebrow">KHÔNG GIAN HỌC TẬP</p>
-                        <h1>Xin chào, <span id="welcomeName">bạn</span> 👋</h1>
-                        <p class="welcome-copy">
-                            Chào mừng bạn đến với AlgoHub. Hãy bắt đầu từ một
-                            bài toán nhỏ hôm nay.
-                        </p>
-                    </div>
-                    <div class="welcome-art" aria-hidden="true">&lt;/&gt;</div>
-                </section>
                 <section
                     class="home-section problem-catalog"
                     aria-labelledby="catalogTitle"
@@ -380,6 +375,19 @@
                                             />
                                         </label>
                                     </div>
+
+                                    <div
+                                        id="namedLeetcodeCaseFields"
+                                        class="leetcode-case-fields"
+                                        hidden
+                                    ></div>
+                                    <p
+                                        id="namedCaseInputStatus"
+                                        class="case-input-status"
+                                        role="status"
+                                        aria-live="polite"
+                                        hidden
+                                    ></p>
 
                                     <div
                                         id="rawCaseInputBlock"

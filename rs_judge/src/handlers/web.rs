@@ -58,6 +58,14 @@ pub async fn account() -> Result<Response, StatusCode> {
     html_page("account.html", include_str!("../../static/account.html")).await
 }
 
+pub async fn user_admin() -> Result<Response, StatusCode> {
+    html_page(
+        "user-admin.html",
+        include_str!("../../static/user-admin.html"),
+    )
+    .await
+}
+
 pub async fn problems() -> Redirect {
     Redirect::to("/")
 }
@@ -111,6 +119,24 @@ pub async fn account_script() -> Result<Response, StatusCode> {
         "js/account.js",
         include_str!("../../static/js/account.js"),
         "text/javascript; charset=utf-8",
+    )
+    .await
+}
+
+pub async fn user_admin_script() -> Result<Response, StatusCode> {
+    asset(
+        "js/user-admin.js",
+        include_str!("../../static/js/user-admin.js"),
+        "text/javascript; charset=utf-8",
+    )
+    .await
+}
+
+pub async fn user_admin_stylesheet() -> Result<Response, StatusCode> {
+    asset(
+        "css/user-admin.css",
+        include_str!("../../static/css/user-admin.css"),
+        "text/css; charset=utf-8",
     )
     .await
 }

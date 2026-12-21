@@ -709,10 +709,54 @@ function renderList(items) {
     <td>${escapeHtml(item.title)}</td>
     <td>${escapeHtml(item.difficulty)}</td>
     <td>${escapeHtml(item.status === "published" ? "Đã xuất bản" : item.status === "archived" ? "Đã lưu trữ" : "Bản nháp")}</td>
-    <td><a class="problem-name" href="/admin/problems/${item.id}/edit">Mở</a></td>
+    <td>
+      <a class="problem-name" href="/admin/problems/${item.id}/edit">Mở</a>
+      <button class="btn btn-danger" type="button" data-delete-problem="${item.id}" data-problem-title="${escapeHtml(item.title)}">Xóa</button>
+    </td>
   </tr>`,
     )
     .join("");
+}
+
+async function deleteProblem(id, title, button) {
+  if (
+    !confirm(
+      `Xóa vĩnh viễn bài "${title}"? Bài đã có lượt nộp không thể xóa; hãy dùng Lưu trữ để giữ lịch sử.`,
+    )
+  ) {
+    return;
+  }
+
+  button.disabled = true;
+  listStatus.textContent = "Đang xóa bài tập…";
+  try {
+    const response = await apiFetch(`/api/v1/admin/problems/${id}`, {
+      method: "DELETE",
+    });
+    if (!response.ok) {
+      if (response.status === 409) {
+        throw new Error(
+          "Bài đã có lượt nộp nên không thể xóa. Hãy lưu trữ bài để giữ lịch sử.",
+        );
+      }
+      if (response.status === 403) {
+        throw new Error("Bạn không có quyền xóa bài tập này.");
+      }
+      if (response.status === 404) {
+        throw new Error("Bài tập không còn tồn tại hoặc bạn không có quyền.");
+      }
+      throw new Error("Không xóa được bài tập.");
+    }
+    if (await loadList()) {
+      listStatus.textContent = `Đã xóa bài "${title}".`;
+    } else {
+      button.closest("tr")?.remove();
+    }
+  } catch (error) {
+    listStatus.textContent =
+      error instanceof TypeError ? "Không kết nối được server." : error.message;
+    button.disabled = false;
+  }
 }
 
 async function loadList() {
@@ -726,10 +770,26 @@ async function loadList() {
       );
     renderList(await response.json());
     listStatus.textContent = "";
+    return true;
   } catch (error) {
     listStatus.textContent = error.message;
+    return false;
   }
 }
+
+document
+  .getElementById("authorProblemList")
+  .addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const button = event.target.closest("[data-delete-problem]");
+    if (button) {
+      deleteProblem(
+        button.dataset.deleteProblem,
+        button.dataset.problemTitle,
+        button,
+      );
+    }
+  });
 
 async function saveDraft(event, { notify = true } = {}) {
   event?.preventDefault();

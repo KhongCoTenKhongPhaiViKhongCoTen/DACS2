@@ -180,6 +180,22 @@ fn validate(input: &ProblemInput) -> Result<(), StatusCode> {
     {
         return Err(StatusCode::BAD_REQUEST);
     }
+    if effective_judge_mode(input) == "leetcode"
+        && (input
+            .driver_code
+            .as_deref()
+            .unwrap_or_default()
+            .trim()
+            .is_empty()
+            || input
+                .starter_code
+                .as_deref()
+                .unwrap_or_default()
+                .trim()
+                .is_empty())
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
     if input
         .driver_code
         .as_ref()
@@ -285,17 +301,16 @@ async fn save_children(
     Ok(())
 }
 
-fn sync_workspace_files(problem_id: u64, slug: &str, input: &ProblemInput) -> std::io::Result<()> {
-    problem_files::ensure_workspace(problem_id, Some(slug))?;
+fn sync_workspace_files(problem_id: u64, input: &ProblemInput) -> std::io::Result<()> {
     if let Some(driver_code) = &input.driver_code
         && !driver_code.trim().is_empty()
     {
-        problem_files::save_workspace_file(problem_id, Some(slug), "main.cpp", driver_code)?;
+        problem_files::save_workspace_file(problem_id, "main.cpp", driver_code)?;
     }
     if let Some(starter_code) = &input.starter_code
         && !starter_code.trim().is_empty()
     {
-        problem_files::save_workspace_file(problem_id, Some(slug), "Solution.cpp", starter_code)?;
+        problem_files::save_workspace_file(problem_id, "Solution.cpp", starter_code)?;
     }
     Ok(())
 }
@@ -355,10 +370,12 @@ pub async fn create(
         let _ = tx.rollback().await;
         return Err(database_status(error));
     }
-    tx.commit().await.map_err(database_status)?;
-    if let Err(error) = sync_workspace_files(id, input.slug.trim(), &input) {
-        tracing::warn!(problem_id = id, %error, "Could not initialize problem workspace");
+    if let Err(error) = sync_workspace_files(id, &input) {
+        let _ = tx.rollback().await;
+        tracing::error!(problem_id = id, %error, "Could not initialize problem workspace");
+        return Err(StatusCode::INTERNAL_SERVER_ERROR);
     }
+    tx.commit().await.map_err(database_status)?;
     Ok((
         StatusCode::CREATED,
         Json(DraftSummary {
@@ -537,7 +554,7 @@ pub async fn update(
         .await
         .map_err(database_status)?;
     tx.commit().await.map_err(database_status)?;
-    if let Err(error) = sync_workspace_files(id, input.slug.trim(), &input) {
+    if let Err(error) = sync_workspace_files(id, &input) {
         tracing::warn!(problem_id = id, %error, "Could not sync problem workspace");
     }
 
@@ -572,6 +589,49 @@ pub async fn archive(
         .execute(&state.db)
         .await
         .map_err(database_status)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn delete(
+    State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
+    Path(id): Path<u64>,
+) -> Result<StatusCode, StatusCode> {
+    ensure_editor(&user)?;
+    let mut tx = state.db.begin().await.map_err(database_status)?;
+    let row = sqlx::query("SELECT owner_id FROM problems WHERE id = ? FOR UPDATE")
+        .bind(id as i64)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(database_status)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let owner_id: u64 = row.try_get("owner_id").map_err(database_status)?;
+    if !can_manage(&user, owner_id) {
+        tx.rollback().await.map_err(database_status)?;
+        return Err(StatusCode::NOT_FOUND);
+    }
+
+    let has_submissions: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM submissions WHERE problem_id = ?)")
+            .bind(id as i64)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(database_status)?;
+    if has_submissions {
+        tx.rollback().await.map_err(database_status)?;
+        return Err(StatusCode::CONFLICT);
+    }
+
+    sqlx::query("DELETE FROM problems WHERE id = ?")
+        .bind(id as i64)
+        .execute(&mut *tx)
+        .await
+        .map_err(database_status)?;
+    tx.commit().await.map_err(database_status)?;
+
+    if let Err(error) = problem_files::remove_workspace(id) {
+        tracing::warn!(problem_id = id, %error, "Could not remove deleted problem workspace");
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -701,7 +761,7 @@ pub async fn workspace_save(
         "Solution.cpp" => "Solution.cpp",
         _ => return Err(StatusCode::NOT_FOUND),
     };
-    problem_files::save_workspace_file(id, None, name, &input.content)
+    problem_files::save_workspace_file(id, name, &input.content)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(StatusCode::NO_CONTENT)
 }

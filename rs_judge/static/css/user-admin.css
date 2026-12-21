@@ -1,0 +1,127 @@
+.user-admin-body .home-header {
+    height: 64px;
+    padding: 0 max(24px, calc((100vw - 1200px) / 2));
+}
+
+.user-admin-body .home-header .btn {
+    min-height: 36px;
+    padding: 0 13px;
+}
+
+.user-admin-body .author-main {
+    width: min(calc(100% - 40px), 1200px);
+}
+
+.user-admin-filter {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.user-admin-filter input,
+.user-admin-table select {
+    min-height: 38px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+}
+
+.user-admin-filter input {
+    flex: 1;
+    min-width: 180px;
+}
+
+.user-admin-table {
+    min-width: 940px;
+}
+
+.user-admin-table th,
+.user-admin-table td {
+    padding: 10px 9px;
+    vertical-align: middle;
+}
+
+.user-admin-table select {
+    width: 100%;
+    min-width: 112px;
+    font-size: 12px;
+}
+
+.user-admin-table .btn {
+    min-height: 34px;
+    padding: 0 10px;
+    white-space: nowrap;
+}
+
+.user-admin-table .is-self {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.user-admin-table .is-root {
+    color: var(--blue);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.user-admin-status-error {
+    color: #b42318;
+}
+
+.user-admin-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 18px;
+}
+
+.user-admin-pagination .btn {
+    min-height: 36px;
+    padding: 0 14px;
+}
+
+.user-admin-note {
+    margin: 18px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
+
+@media (max-width: 640px) {
+    .user-admin-body .home-header {
+        height: auto;
+        min-height: 56px;
+        gap: 8px;
+        flex-wrap: wrap;
+        padding: 8px 12px;
+    }
+
+    .user-admin-body .header-actions {
+        gap: 7px;
+    }
+
+    .user-admin-body .author-main {
+        width: min(calc(100% - 24px), 1200px);
+    }
+
+    .user-admin-filter {
+        flex-wrap: wrap;
+    }
+
+    .user-admin-filter input {
+        flex-basis: 100%;
+    }
+}

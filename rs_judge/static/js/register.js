@@ -28,8 +28,8 @@ form.addEventListener("submit", async (event) => {
 
   if (!displayName) return showError("Hãy nhập tên hiển thị.");
   if (!email.checkValidity()) return showError("Hãy nhập địa chỉ email hợp lệ.");
-  if ([...password].length < 12 || new TextEncoder().encode(password).length > 128) {
-    return showError("Mật khẩu cần ít nhất 12 ký tự; tối đa 128 byte.");
+  if ([...password].length < 8 || new TextEncoder().encode(password).length > 128) {
+    return showError("Mật khẩu cần ít nhất 8 ký tự; tối đa 128 byte.");
   }
   if (password !== confirmation) return showError("Hai mật khẩu chưa trùng khớp.");
 

@@ -457,80 +457,8 @@ a:hover {
     margin: 38px auto 65px;
 }
 
-.welcome-card {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 310px;
-    overflow: hidden;
-    padding: 48px 56px;
-    border-radius: 20px;
-    color: #fff;
-    background: linear-gradient(115deg, #192f52, #28589d);
-    box-shadow: 0 15px 35px rgba(29, 57, 99, 0.12);
-}
-
-.welcome-card:after {
-    position: absolute;
-    content: "";
-    width: 370px;
-    height: 370px;
-    top: -220px;
-    right: -60px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 50%;
-    box-shadow:
-        0 0 0 38px rgba(255, 255, 255, 0.035),
-        0 0 0 78px rgba(255, 255, 255, 0.025);
-}
-
-.welcome-card .eyebrow {
-    color: #a6c1eb;
-}
-
-.welcome-card h1 {
-    position: relative;
-    z-index: 1;
-    margin: 0;
-    font-size: clamp(30px, 4vw, 50px);
-    letter-spacing: -0.05em;
-}
-
-.welcome-card h1 span {
-    color: #bcd4ff;
-}
-
-.welcome-copy {
-    max-width: 540px;
-    margin: 12px 0 0;
-    color: #cedaed;
-    font-size: 14px;
-    line-height: 1.7;
-}
-
-.welcome-art {
-    position: relative;
-    z-index: 1;
-    width: 94px;
-    height: 94px;
-    display: grid;
-    place-items: center;
-    flex: 0 0 auto;
-    margin-left: 20px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 25px;
-    color: #dbe8ff;
-    background: rgba(255, 255, 255, 0.08);
-    font:
-        700 25px "DM Mono",
-        monospace;
-    letter-spacing: -0.13em;
-    transform: rotate(4deg);
-}
-
 .home-section {
-    margin-top: 42px;
+    margin-top: 0;
     padding: 26px 29px 29px;
     border: 1px solid var(--line);
     border-radius: 16px;
@@ -688,19 +616,6 @@ a:hover {
         margin-top: 18px;
     }
 
-    .welcome-card {
-        min-height: 215px;
-        padding: 26px 24px;
-    }
-
-    .welcome-art {
-        width: 55px;
-        height: 55px;
-        margin-left: 8px;
-        border-radius: 17px;
-        font-size: 17px;
-    }
-
     .home-section {
         padding: 21px 17px;
     }
@@ -711,19 +626,6 @@ a:hover {
 
     .home-problem-list {
         grid-template-columns: 1fr;
-    }
-}
-
-@media (max-width: 420px) {
-    .welcome-card {
-        align-items: flex-start;
-    }
-
-    .welcome-art {
-        position: absolute;
-        right: 20px;
-        bottom: 18px;
-        opacity: 0.65;
     }
 }
 

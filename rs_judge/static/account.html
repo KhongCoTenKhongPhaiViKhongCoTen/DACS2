@@ -132,7 +132,7 @@
                                         type="password"
                                         id="newPassword"
                                         name="new_password"
-                                        minlength="12"
+                                        minlength="8"
                                         maxlength="128"
                                         required
                                         autocomplete="new-password"
@@ -171,7 +171,7 @@
                             </div>
                         </div>
                         <p class="field-hint">
-                            Mật khẩu tối thiểu 12 ký tự, tối đa 128 byte.
+                            Mật khẩu tối thiểu 8 ký tự, tối đa 128 byte.
                         </p>
                         <button
                             type="submit"
@@ -202,6 +202,13 @@
                     class="account-navigation"
                     aria-label="Điều hướng tài khoản"
                 >
+                    <a
+                        href="/admin/users"
+                        class="back-link"
+                        id="adminUsersLink"
+                        hidden
+                        >Quản lý tài khoản</a
+                    >
                     <a href="/" class="back-link">← Quay về trang chủ</a>
                 </nav>
             </div>

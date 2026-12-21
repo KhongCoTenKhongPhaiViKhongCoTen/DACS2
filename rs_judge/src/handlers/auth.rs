@@ -52,7 +52,7 @@ pub async fn register(
     if email.len() > 254 || !email.contains('@') {
         return Err(StatusCode::BAD_REQUEST);
     }
-    if input.password.chars().count() < 12 || input.password.len() > 128 {
+    if input.password.chars().count() < 8 || input.password.len() > 128 {
         return Err(StatusCode::BAD_REQUEST);
     }
     if display_name.is_empty() || display_name.chars().count() > 80 {
@@ -339,7 +339,7 @@ pub async fn change_password(
     let new_password = input.new_password;
 
     // Validate new password
-    if new_password.chars().count() < 12 || new_password.len() > 128 {
+    if new_password.chars().count() < 8 || new_password.len() > 128 {
         return Err(StatusCode::BAD_REQUEST);
     }
     if current_password == new_password {

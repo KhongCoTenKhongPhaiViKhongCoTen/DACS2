@@ -18,6 +18,7 @@
 5. Migration đã chạy là lịch sử cơ sở dữ liệu. Không sửa migration cũ để đổi schema; tạo migration mới. Không xóa dữ liệu, bảng migration hoặc reset cơ sở dữ liệu khi chưa có yêu cầu rõ ràng.
 6. Không giả định có quyền editor/admin chỉ vì giao diện ẩn nút. Quyền quan trọng phải được xác minh ở backend.
 7. Chỉ chạy kiểm tra/test khi người dùng yêu cầu; nếu kiểm tra, nêu rõ lệnh và kết quả.
+8. Với bài `judge_mode=leetcode`, ví dụ công khai và test phải dùng định dạng LeetCode dễ đọc (tham số có tên, mỗi tham số một dòng, mảng dạng `[...]`, đầu ra theo cấu trúc), không dùng stdin rút gọn kiểu `n position value`. `main.cpp` phải đọc đúng định dạng hiển thị và gọi `Solution`; giữ input/output của ví dụ và test nhất quán. Khi sửa bài có test theo định dạng cũ, giữ tương thích lịch sử hoặc chỉ cập nhật phiên bản hiện hành bằng migration mới.
 
 ## Lệnh phát triển
 

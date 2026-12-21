@@ -15,7 +15,8 @@ Tài liệu này mô tả cách hiểu và thay đổi mã hiện có trong `pro
 - `POST /api/v1/problems/{slug}/submit` — tạo submission và judge job trong cùng transaction, trả `202 Accepted`.
 - `GET /api/v1/submissions/{id}` — poll trạng thái/kết quả và xem lại mã đã nộp; chỉ chủ sở hữu mới truy cập được.
 - `GET /api/v1/problems/{slug}/submissions` — xem lịch sử nộp bài.
-- `/api/v1/admin/problems` — editor/admin liệt kê và tạo bản nháp; `GET/PUT /{id}` đọc/cập nhật bài theo version (kèm `judge_mode`, `main.cpp`, `Solution.cpp` và bộ test tệp `.in`/`.out`); `/publish` kiểm tra ví dụ và test ẩn; `/archive` lưu trữ bài.
+- `/api/v1/admin/problems` — editor/admin liệt kê và tạo bản nháp; `GET/PUT /{id}` đọc/cập nhật bài theo version (kèm `judge_mode`, `main.cpp`, `Solution.cpp` và bộ test tệp `.in`/`.out`); `DELETE /{id}` xóa bài chưa có lượt nộp; `/publish` kiểm tra ví dụ và test ẩn; `/archive` lưu trữ bài để giữ lịch sử nộp.
+- `/admin/users` và `/api/v1/admin/users` — trang admin tìm kiếm/phân trang tài khoản, cập nhật vai trò hoặc trạng thái; API xác minh quyền admin, bảo vệ tài khoản gốc, không cho tự thay đổi tài khoản hoặc vô hiệu hóa admin cuối cùng.
 - `GET /`, `/login`, `/register`, `/account`, `/problems/{slug}`, `/admin/problems` cùng tài nguyên tĩnh (`GET /problems` chuyển hướng về `/`).
 - Trang biên tập có Monaco cho Markdown, cấu hình `Solution.cpp` / `main.cpp` và nạp test từ tệp `.in`/`.out`. Trang bài có Monaco C++17; hỗ trợ chạy thử, nộp bài dạng LeetCode và lưu nháp trên tài khoản.
 

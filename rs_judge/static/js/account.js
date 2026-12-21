@@ -93,6 +93,7 @@ async function loadUserInfo() {
     document.getElementById("email").value = user.email || "";
     const roleNames = { learner: "Học viên", editor: "Biên tập viên", admin: "Quản trị viên" };
     document.getElementById("role").value = roleNames[user.role] || user.role || "—";
+    document.getElementById("adminUsersLink").hidden = user.role !== "admin";
 
     document.getElementById("memberSince").value = user.created_at
       ? `${user.created_at} UTC`
@@ -104,6 +105,7 @@ async function loadUserInfo() {
       try {
         const u = JSON.parse(storedUser);
         u.display_name = user.display_name;
+        u.role = user.role;
         sessionStorage.setItem("algohub_user", JSON.stringify(u));
       } catch { }
     }
@@ -141,11 +143,6 @@ profileForm.addEventListener("submit", async (event) => {
       } catch { }
     }
 
-    // Update header
-    document.getElementById("headerUser").textContent = displayName;
-    document.getElementById("welcomeName").textContent = displayName;
-    document.getElementById("accountName").textContent = displayName;
-
     showError("Đã cập nhật tên hiển thị.");
     errorBox.style.background = "#e6f4ea";
     errorBox.style.color = "#137333";
@@ -173,7 +170,7 @@ passwordForm.addEventListener("submit", async (event) => {
 
   if (!currentPassword) return showError("Hãy nhập mật khẩu hiện tại.");
   if (!newPassword) return showError("Hãy nhập mật khẩu mới.");
-  if (newPassword.length < 12) return showError("Mật khẩu mới cần ít nhất 12 ký tự.");
+  if ([...newPassword].length < 8) return showError("Mật khẩu mới cần ít nhất 8 ký tự.");
   if (new TextEncoder().encode(newPassword).length > 128) return showError("Mật khẩu mới tối đa 128 byte.");
   if (newPassword !== confirmPassword) return showError("Hai mật khẩu mới chưa trùng khớp.");
   if (currentPassword === newPassword) return showError("Mật khẩu mới phải khác mật khẩu hiện tại.");

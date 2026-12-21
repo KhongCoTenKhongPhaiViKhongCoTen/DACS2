@@ -389,6 +389,23 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [Authoring]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        [
+          {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: integer, format: int64 },
+          },
+        ]
+      responses:
+        "204": { description: Đã xóa bài chưa có lượt nộp }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: Không thể xóa bài đã có lượt nộp; hãy lưu trữ bài }
   /admin/problems/{id}/publish:
     post:
       tags: [Authoring]
