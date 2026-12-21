@@ -114,8 +114,16 @@
                 role="status"
                 aria-live="polite"
             ></p>
+            <div
+                id="saveToast"
+                class="save-toast"
+                data-kind="pending"
+                aria-hidden="true"
+                hidden
+            ></div>
 
             <!-- Main Grid Layout -->
+            <form id="problemForm">
             <div class="admin-layout" role="main">
                 <!-- Left Panel: Problem Description -->
                 <section
@@ -127,6 +135,8 @@
                         <div class="admin-panel-tabs" role="tablist">
                             <button
                                 class="admin-tab-btn active"
+                                id="tab-statement"
+                                type="button"
                                 role="tab"
                                 aria-selected="true"
                                 data-tab="statement"
@@ -136,6 +146,8 @@
                             </button>
                             <button
                                 class="admin-tab-btn"
+                                id="tab-input"
+                                type="button"
                                 role="tab"
                                 aria-selected="false"
                                 data-tab="input"
@@ -145,6 +157,8 @@
                             </button>
                             <button
                                 class="admin-tab-btn"
+                                id="tab-output"
+                                type="button"
                                 role="tab"
                                 aria-selected="false"
                                 data-tab="output"
@@ -154,6 +168,8 @@
                             </button>
                             <button
                                 class="admin-tab-btn"
+                                id="tab-constraints"
+                                type="button"
                                 role="tab"
                                 aria-selected="false"
                                 data-tab="constraints"
@@ -164,6 +180,7 @@
                         </div>
                         <button
                             class="panel-collapse-btn"
+                            type="button"
                             id="collapseDesc"
                             aria-label="Thu gọn panel Đề bài"
                             aria-expanded="true"
@@ -246,51 +263,23 @@
                     </div>
                 </section>
 
-                <!-- Vertical Splitter -->
-                <div
-                    class="admin-splitter admin-splitter-y"
-                    id="splitterY"
-                    role="separator"
-                    aria-orientation="vertical"
-                    aria-label="Thay đổi tỷ lệ panel"
-                    tabindex="0"
-                ></div>
-
-                <!-- Right Column: Code & Tests -->
+                <!-- Code and Tests -->
                 <div class="admin-right-column" id="rightColumn">
                     <!-- Code Panel -->
                     <section
                         class="admin-panel admin-panel-code"
                         id="codePanel"
-                        aria-label="Mã nguồn"
+                        aria-label="Workspace mã nguồn"
                     >
                         <header class="admin-panel-header">
-                            <div class="admin-panel-tabs" role="tablist">
-                                <button
-                                    class="admin-tab-btn active"
-                                    role="tab"
-                                    aria-selected="true"
-                                    data-tab="starter"
-                                    aria-controls="panel-starter"
-                                >
-                                    Solution.cpp
-                                </button>
-                                <button
-                                    class="admin-tab-btn"
-                                    role="tab"
-                                    aria-selected="false"
-                                    data-tab="driver"
-                                    aria-controls="panel-driver"
-                                >
-                                    main.cpp
-                                </button>
-                            </div>
+                            <h2 class="admin-panel-title">Tệp mã nguồn</h2>
                             <div class="admin-panel-header-right">
                                 <span class="code-mode-hint" id="codeModeHint">
-                                    LeetCode: học viên chỉ sửa Solution.cpp
+                                    Lưu thay đổi cùng phiên bản bài tập
                                 </span>
                                 <button
                                     class="panel-collapse-btn"
+                                    type="button"
                                     id="collapseCode"
                                     aria-label="Thu gọn panel Mã nguồn"
                                     aria-expanded="true"
@@ -301,53 +290,89 @@
                             </div>
                         </header>
                         <div class="admin-panel-body" id="codePanelBody">
-                            <div
-                                class="admin-tab-panel active"
-                                id="panel-starter"
-                                role="tabpanel"
-                                aria-labelledby="tab-starter"
-                            >
-                                <label for="starterCodeInput" class="sr-only"
-                                    >Solution.cpp (Mã khởi tạo cho học viên)</label
-                                >
-                                <textarea
-                                    id="starterCodeInput"
-                                    class="code-snippet-input"
-                                    rows="18"
-                                    spellcheck="false"
-                                    placeholder="class Solution { ... };"
-                                ></textarea>
-                            </div>
-                            <div
-                                class="admin-tab-panel"
-                                id="panel-driver"
-                                role="tabpanel"
-                                aria-labelledby="tab-driver"
-                                hidden
-                            >
-                                <label for="driverCodeInput" class="sr-only"
-                                    >main.cpp (Driver đọc test và gọi Solution)</label
-                                >
-                                <textarea
-                                    id="driverCodeInput"
-                                    class="code-snippet-input"
-                                    rows="18"
-                                    spellcheck="false"
-                                    placeholder='#include "Solution.cpp"'
-                                ></textarea>
+                            <div class="code-workbench">
+                                <aside class="code-file-explorer">
+                                    <p class="code-explorer-heading">Tệp</p>
+                                    <nav
+                                        class="code-file-list"
+                                        aria-label="Chọn tệp mã nguồn"
+                                    >
+                                        <button
+                                            id="codeFileSolution"
+                                            class="code-file-item active"
+                                            type="button"
+                                            aria-pressed="true"
+                                            data-code-file="solution"
+                                        >
+                                            <span
+                                                class="code-file-icon"
+                                                aria-hidden="true"
+                                                >C++</span
+                                            >
+                                            <span>Solution.cpp</span>
+                                        </button>
+                                        <button
+                                            id="codeFileDriver"
+                                            class="code-file-item"
+                                            type="button"
+                                            aria-pressed="false"
+                                            data-code-file="driver"
+                                        >
+                                            <span
+                                                class="code-file-icon"
+                                                aria-hidden="true"
+                                                >C++</span
+                                            >
+                                            <span>main.cpp</span>
+                                        </button>
+                                    </nav>
+                                </aside>
+                                <div class="code-editor-shell">
+                                    <div class="code-file-breadcrumb">
+                                        <span id="codeFilePath"
+                                            >Solution/problems/new/Solution.cpp</span
+                                        >
+                                        <span class="code-language">C++17</span>
+                                    </div>
+                                    <div
+                                        id="codeEditor"
+                                        class="code-workbench-monaco"
+                                        role="tabpanel"
+                                        aria-label="Nội dung Solution.cpp"
+                                        hidden
+                                    ></div>
+                                    <label
+                                        for="starterCodeInput"
+                                        class="sr-only"
+                                        >Solution.cpp (Mã khởi tạo cho học
+                                        viên)</label
+                                    >
+                                    <textarea
+                                        id="starterCodeInput"
+                                        class="code-snippet-input"
+                                        spellcheck="false"
+                                        aria-label="Nội dung Solution.cpp"
+                                        placeholder="class Solution { ... };"
+                                        hidden
+                                    ></textarea>
+                                    <label
+                                        for="driverCodeInput"
+                                        class="sr-only"
+                                        >main.cpp (Driver đọc test và gọi
+                                        Solution)</label
+                                    >
+                                    <textarea
+                                        id="driverCodeInput"
+                                        class="code-snippet-input"
+                                        spellcheck="false"
+                                        aria-label="Nội dung main.cpp"
+                                        placeholder='#include "Solution.cpp"'
+                                        hidden
+                                    ></textarea>
+                                </div>
                             </div>
                         </div>
                     </section>
-
-                    <!-- Horizontal Splitter -->
-                    <div
-                        class="admin-splitter admin-splitter-x"
-                        id="splitterX"
-                        role="separator"
-                        aria-orientation="horizontal"
-                        aria-label="Thay đổi tỷ lệ Code/Test"
-                        tabindex="0"
-                    ></div>
 
                     <!-- Tests Panel -->
                     <section
@@ -383,6 +408,7 @@
                                 </div>
                                 <button
                                     class="panel-collapse-btn"
+                                    type="button"
                                     id="collapseTests"
                                     aria-label="Thu gọn panel Bộ test"
                                     aria-expanded="true"
@@ -402,6 +428,16 @@
                                     Kéo thả hoặc bấm <strong>Chọn file test (.in / .out)</strong> để nạp nhiều cặp tệp cùng lúc (tự ghép theo tên tệp, ví dụ <code>01.in</code> + <code>01.out</code> hoặc <code>1.inp</code> + <code>1.out</code>). Khi lưu bài, các tệp được ghi vào <code>Solution/problems/&lt;id&gt;/tests/v&lt;version&gt;/</code>. Cần ít nhất một test ẩn để xuất bản.
                                 </p>
                             </div>
+                            <div
+                                id="testTabs"
+                                class="test-selector"
+                                role="tablist"
+                                aria-label="Chọn test để chỉnh sửa"
+                                hidden
+                            ></div>
+                            <p id="testListEmpty" class="test-list-empty" hidden>
+                                Chưa có test. Chọn “Thêm test” để tạo test mới.
+                            </p>
                             <div id="testList" class="author-repeat-list"></div>
                         </div>
                     </section>
@@ -534,6 +570,7 @@
                 </div>
                 <div id="exampleList" class="author-repeat-list"></div>
             </section>
+            </form>
         </main>
 
         <footer class="home-footer">

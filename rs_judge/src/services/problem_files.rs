@@ -193,34 +193,34 @@ pub async fn load_test_cases(
             _ => None,
         };
 
-        let (final_in_rel, final_out_rel, final_in, final_out) =
-            if let Some(found) = existing_pair {
-                found
-            } else {
-                // Nếu dữ liệu test được seed sẵn trong DB/seed folder, ghi ra tệp v{version} để đồng bộ sang lưu tệp.
-                let seed_test_dir = slug
-                    .filter(|value| !value.is_empty())
-                    .map(|value| seed_dir(value).join("tests"));
-                let stem = format!("{ordinal:02}");
-                let seed_in = seed_test_dir
-                    .as_ref()
-                    .and_then(|dir| std::fs::read_to_string(dir.join(format!("{stem}.in"))).ok());
-                let seed_out = seed_test_dir
-                    .as_ref()
-                    .and_then(|dir| std::fs::read_to_string(dir.join(format!("{stem}.out"))).ok());
+        let (final_in_rel, final_out_rel, final_in, final_out) = if let Some(found) = existing_pair
+        {
+            found
+        } else {
+            // Nếu dữ liệu test được seed sẵn trong DB/seed folder, ghi ra tệp v{version} để đồng bộ sang lưu tệp.
+            let seed_test_dir = slug
+                .filter(|value| !value.is_empty())
+                .map(|value| seed_dir(value).join("tests"));
+            let stem = format!("{ordinal:02}");
+            let seed_in = seed_test_dir
+                .as_ref()
+                .and_then(|dir| std::fs::read_to_string(dir.join(format!("{stem}.in"))).ok());
+            let seed_out = seed_test_dir
+                .as_ref()
+                .and_then(|dir| std::fs::read_to_string(dir.join(format!("{stem}.out"))).ok());
 
-                let in_content = seed_in.unwrap_or(db_input);
-                let out_content = seed_out.unwrap_or(db_output);
-                let (rel_in, rel_out) = write_test_case_files(
-                    problem_id,
-                    version,
-                    usize::from(ordinal),
-                    &in_content,
-                    &out_content,
-                )
-                .map_err(sqlx::Error::Io)?;
+            let in_content = seed_in.unwrap_or(db_input);
+            let out_content = seed_out.unwrap_or(db_output);
+            let (rel_in, rel_out) = write_test_case_files(
+                problem_id,
+                version,
+                usize::from(ordinal),
+                &in_content,
+                &out_content,
+            )
+            .map_err(sqlx::Error::Io)?;
 
-                let _ = sqlx::query(
+            let _ = sqlx::query(
                     "UPDATE test_cases SET input_file = ?, output_file = ?, input_text = '', expected_output = '' \
                      WHERE problem_id = ? AND problem_version = ? AND ordinal = ?",
                 )
@@ -232,8 +232,8 @@ pub async fn load_test_cases(
                 .execute(db)
                 .await;
 
-                (rel_in, rel_out, in_content, out_content)
-            };
+            (rel_in, rel_out, in_content, out_content)
+        };
 
         results.push(StoredTestCase {
             ordinal,

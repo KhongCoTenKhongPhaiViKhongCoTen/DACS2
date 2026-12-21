@@ -23,6 +23,8 @@ Mở `http://127.0.0.1:8080` trên trình duyệt. Trang chủ sẽ đưa bạn 
 - `GET /api/v1/problems/{slug}` trả nội dung và ví dụ công khai của bài.
 - `GET/PUT /api/v1/problems/{slug}/code` lấy/lưu bản nháp C++17 của người dùng.
 - `POST /api/v1/problems/{slug}/run` chạy thử mã C++17 trong Docker sandbox.
+- `/api/v1/problems/{slug}/submit` tạo submission và judge job trong một transaction, trả `202 Accepted`.
+- `/api/v1/submissions/{id}` cho chủ submission poll trạng thái và kết quả; dữ liệu test ẩn được che.
 - `/api/v1/admin/problems` hỗ trợ editor/admin liệt kê, tạo, cập nhật, xuất bản và lưu trữ bài.
 
-`/login` là trang đăng nhập, `/register` là trang tạo tài khoản, `/problems` là danh mục và trang giải bài. `/admin/problems` là trang quản lý dành cho editor/admin. Monaco Editor được tải từ jsDelivr; cần kết nối Internet để dùng Monaco. API nộp bài và worker chấm code chưa được triển khai, nên nút nộp bài vẫn tắt. Endpoint chạy thử cần Docker và image C++ (`JUDGE_CPP_IMAGE`, mặc định `gcc:14`).
+`/login` là trang đăng nhập, `/register` là trang tạo tài khoản, `/problems` là danh mục và trang giải bài. `/admin/problems` là trang quản lý dành cho editor/admin. Monaco Editor được tải từ jsDelivr; cần kết nối Internet để dùng Monaco. Worker chấm bài chạy trong cùng tiến trình backend hiện tại và claim job qua bảng `judge_jobs`; endpoint chạy thử vẫn có thể gọi Docker trực tiếp để kiểm tra nhanh. Khi triển khai production, worker và quyền Docker nên được tách khỏi API.

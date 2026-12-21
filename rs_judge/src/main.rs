@@ -29,9 +29,14 @@ async fn main() {
         .await
         .expect("Không chạy được migration database");
 
-    let app = build_router(state::AppState {
+    let app_state = state::AppState {
         db,
         jwt_secret: app_env.jwt_secret,
+    };
+    let app = build_router(app_state.clone());
+    let worker_state = app_state;
+    tokio::spawn(async move {
+        services::worker::run(worker_state).await;
     });
     let addr: &str = &app_env.web_address;
     let listener = tokio::net::TcpListener::bind(&addr)
@@ -66,6 +71,10 @@ fn build_router(state: state::AppState) -> Router {
             "/assets/problem-admin.js",
             get(handlers::web::problem_admin_script),
         )
+        .route(
+            "/assets/problem-admin.css",
+            get(handlers::web::problem_admin_stylesheet),
+        )
         .route("/health", get(handlers::health::health))
         .route("/api/v1/problems", get(handlers::problems::list))
         .route("/api/v1/problems/{slug}", get(handlers::problems::detail))
@@ -97,6 +106,10 @@ fn build_router(state: state::AppState) -> Router {
         .route(
             "/api/v1/problems/{slug}/submissions",
             get(handlers::code::list_submissions),
+        )
+        .route(
+            "/api/v1/submissions/{id}",
+            get(handlers::code::get_submission),
         )
         .route(
             "/api/v1/admin/problems",

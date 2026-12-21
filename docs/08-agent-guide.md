@@ -12,12 +12,14 @@ Tài liệu này mô tả cách hiểu và thay đổi mã hiện có trong `pro
 - `GET /api/v1/problems/{slug}` — nội dung bài đã xuất bản, giới hạn, chủ đề và ví dụ công khai.
 - `GET/PUT /api/v1/problems/{slug}/code` — lấy/lưu bản nháp C++17 theo người dùng.
 - `POST /api/v1/problems/{slug}/run` — chạy thử C++17 trong Docker sandbox với input gửi trực tiếp.
-- `POST /api/v1/problems/{slug}/submit` và `GET /api/v1/problems/{slug}/submissions` — chấm bài trên bộ test tệp (`Solution/problems/{id}/tests/v{version}/`) và xem lịch sử nộp bài.
+- `POST /api/v1/problems/{slug}/submit` — tạo submission và judge job trong cùng transaction, trả `202 Accepted`.
+- `GET /api/v1/submissions/{id}` — poll trạng thái/kết quả và xem lại mã đã nộp; chỉ chủ sở hữu mới truy cập được.
+- `GET /api/v1/problems/{slug}/submissions` — xem lịch sử nộp bài.
 - `/api/v1/admin/problems` — editor/admin liệt kê và tạo bản nháp; `GET/PUT /{id}` đọc/cập nhật bài theo version (kèm `judge_mode`, `main.cpp`, `Solution.cpp` và bộ test tệp `.in`/`.out`); `/publish` kiểm tra ví dụ và test ẩn; `/archive` lưu trữ bài.
 - `GET /`, `/login`, `/register`, `/account`, `/problems/{slug}`, `/admin/problems` cùng tài nguyên tĩnh (`GET /problems` chuyển hướng về `/`).
 - Trang biên tập có Monaco cho Markdown, cấu hình `Solution.cpp` / `main.cpp` và nạp test từ tệp `.in`/`.out`. Trang bài có Monaco C++17; hỗ trợ chạy thử, nộp bài dạng LeetCode và lưu nháp trên tài khoản.
 
-Endpoint chạy thử và nộp bài hiện gọi Docker trực tiếp từ API (không qua hàng đợi `judge_jobs`/worker tách rời) và chỉ phù hợp cho demo. Trang chủ kiểm tra phiên ở trình duyệt; kiểm tra đó không bảo vệ API. Quyền editor/admin được xác minh ở backend.
+Endpoint chạy thử vẫn gọi Docker trực tiếp từ API để hỗ trợ demo. Luồng nộp bài ghi submission và `judge_jobs` trong cùng transaction; worker trong tiến trình backend claim job và chấm nền, nhưng chưa tách thành process riêng cho production. Trang chủ kiểm tra phiên ở trình duyệt; kiểm tra đó không bảo vệ API. Quyền editor/admin được xác minh ở backend.
 
 ## Cấu trúc mã
 
@@ -55,7 +57,7 @@ Không ghi token, mật khẩu hoặc nội dung `.env` vào log. Không dùng `
 ## Cơ sở dữ liệu và migration
 
 - Migration có thể tự chạy lúc khởi động thông qua `sqlx::migrate!("./migrations")` trong `rs_judge/src/main.rs`.
-- `rs_judge/migrations/` là nguồn migration hiện tại (bao gồm `0001_create_db.sql` và migration version hóa test mới). `docs/02-data-model.sql` là bản schema tham khảo, không phải tệp mà ứng dụng chạy.
+- `rs_judge/migrations/` là nguồn migration hiện tại, gồm schema, dữ liệu mẫu, test đã version hóa và test lưu bằng tệp. `docs/02-data-model.sql` là bản schema tham khảo, không phải tệp mà ứng dụng chạy.
 - Sau khi migration đã được áp dụng, không sửa nội dung migration cũ. Tạo tệp migration có version mới cho thay đổi schema.
 - Nếu SQLx báo `Dirty(1)`, `VersionMismatch(1)` hoặc migration dở dang, dừng việc sửa schema tự động. Kiểm tra trạng thái bảng và bản ghi `_sqlx_migrations`; sao lưu trước khi sửa dữ liệu migration. Không xóa DB/bảng/bản ghi để “chạy lại” nếu chưa được chủ dự án yêu cầu.
 - Máy cá nhân có thể dùng MySQL không đặt mật khẩu nếu cấu hình MySQL của máy cho phép; đặt `DATABASE_URL` phù hợp trong `.env`. Không đưa URL đó lên Git.

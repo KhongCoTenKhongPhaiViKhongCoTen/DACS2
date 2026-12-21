@@ -35,7 +35,6 @@ pub struct RunOutput {
 pub struct TestExecution {
     pub exit_code: Option<i32>,
     pub stdout: String,
-    pub stderr: String,
     pub runtime_ms: u32,
 }
 
@@ -101,7 +100,12 @@ async fn run_docker(
     let mut child = Command::new("docker")
         .args(["run", "--rm", "-i", "--network=none"])
         .arg(format!("--memory={container_memory_mb}m"))
-        .args(["--cpus=1", "--pids-limit=64", "--read-only", "--cap-drop=ALL"])
+        .args([
+            "--cpus=1",
+            "--pids-limit=64",
+            "--read-only",
+            "--cap-drop=ALL",
+        ])
         .arg("--security-opt=no-new-privileges")
         .arg("--user=65534:65534")
         .arg("--tmpfs=/tmp:rw,exec,nosuid,nodev,size=32m")
@@ -300,18 +304,12 @@ pub async fn judge_cpp17(
         let exit_code = parts[1].parse::<i32>().ok();
         let runtime_ms = parts[2].parse::<u32>().unwrap_or(0);
         let out_b64 = lines.next().unwrap_or("");
-        let err_b64 = lines.next().unwrap_or("");
-        let out_bytes = STANDARD
-            .decode(out_b64)
-            .map_err(|_| RunnerError::System)?;
-        let err_bytes = STANDARD
-            .decode(err_b64)
-            .map_err(|_| RunnerError::System)?;
+        let _err_b64 = lines.next().unwrap_or("");
+        let out_bytes = STANDARD.decode(out_b64).map_err(|_| RunnerError::System)?;
 
         tests.push(TestExecution {
             exit_code,
             stdout: output_text(&out_bytes),
-            stderr: output_text(&err_bytes),
             runtime_ms,
         });
     }

@@ -678,8 +678,8 @@ pub async fn workspace_get(
     Path(id): Path<u64>,
 ) -> Result<Json<WorkspaceFiles>, StatusCode> {
     check_workspace_access(&state, &user, id).await?;
-    let (main_cpp, solution_cpp) =
-        problem_files::read_workspace_files(id, None).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let (main_cpp, solution_cpp) = problem_files::read_workspace_files(id, None)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(Json(WorkspaceFiles {
         main_cpp,
         solution_cpp,
@@ -785,16 +785,13 @@ pub async fn workspace_run(
             )
         })?;
     if let Some(mut stdin) = child.stdin.take() {
-        stdin
-            .write_all(input.input.as_bytes())
-            .await
-            .map_err(|_| {
-                error(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "error",
-                    "Could not send input to the container",
-                )
-            })?;
+        stdin.write_all(input.input.as_bytes()).await.map_err(|_| {
+            error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "error",
+                "Could not send input to the container",
+            )
+        })?;
     }
     let output = timeout(Duration::from_secs(15), child.wait_with_output())
         .await

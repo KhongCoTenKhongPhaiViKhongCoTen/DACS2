@@ -21,7 +21,6 @@ const toggleCodeBtn = document.getElementById("toggleCodeBtn");
 const toggleTestBtn = document.getElementById("toggleTestBtn");
 const splitMain = document.getElementById("splitMain");
 const splitRight = document.getElementById("splitRight");
-const solveModeBadge = document.getElementById("solveModeBadge");
 const codeEditorHost = document.getElementById("codeEditor");
 const codeFallback = document.getElementById("codeFallback");
 const editorStatus = document.getElementById("editorStatus");
@@ -29,6 +28,18 @@ const runCodeButton = document.getElementById("runCodeButton");
 const submitCodeButton = document.getElementById("submitCodeButton");
 const judgeNotice = document.getElementById("judgeNotice");
 const runInput = document.getElementById("runInput");
+const testCaseTabs = document.getElementById("testCaseTabs");
+const testCaseScrollArea = document.getElementById("testCaseScrollArea");
+const sampleCaseHeader = document.getElementById("sampleCaseHeader");
+const addTestCaseButton = document.getElementById("addTestCase");
+const leetcodeCaseFields = document.getElementById("leetcodeCaseFields");
+const caseNumsInput = document.getElementById("caseNums");
+const caseTargetInput = document.getElementById("caseTarget");
+const rawCaseInputBlock = document.getElementById("rawCaseInputBlock");
+const rawCaseInputHeading = document.getElementById("rawCaseInputHeading");
+const toggleSourceModeButton = document.getElementById("toggleSourceMode");
+const sampleSourceFooter = document.getElementById("sampleSourceFooter");
+const caseInputStatus = document.getElementById("caseInputStatus");
 const tabTestcaseBtn = document.getElementById("tabTestcaseBtn");
 const tabTestResultBtn = document.getElementById("tabTestResultBtn");
 const testcaseTabPanel = document.getElementById("testcaseTabPanel");
@@ -37,19 +48,25 @@ const testResultEmpty = document.getElementById("testResultEmpty");
 const runResultBox = document.getElementById("runResultBox");
 const runResultTitle = document.getElementById("runResultTitle");
 const runResultOutput = document.getElementById("runResultOutput");
+const runResultExpectedBox = document.getElementById("runResultExpectedBox");
+const runResultExpected = document.getElementById("runResultExpected");
 const runResultError = document.getElementById("runResultError");
 const submitResultBox = document.getElementById("submitResultBox");
 const submitVerdictBadge = document.getElementById("submitVerdictBadge");
 const submitSummaryText = document.getElementById("submitSummaryText");
 const submitCompileError = document.getElementById("submitCompileError");
 const submitTestResults = document.getElementById("submitTestResults");
+const submitSourceDetails = document.getElementById("submitSourceDetails");
+const submitSourceCode = document.getElementById("submitSourceCode");
 
 const pageSize = 20;
 let codeEditor = null;
 let currentCodeKey = "";
 let currentSlug = "";
 let currentProblem = null;
-let currentExamples = [];
+let currentTestCases = [];
+let selectedTestCaseIndex = 0;
+let sourceMode = false;
 let saveTimer = null;
 
 function clearSession() {
@@ -410,7 +427,6 @@ function handleCodeChange(value) {
 async function setupCodeEditor(problem) {
   currentProblem = problem;
   currentSlug = problem.slug;
-  currentExamples = problem.examples || [];
   currentCodeKey = `algohub_code_${problem.slug}_${problem.judge_mode || "stdio"}`;
 
   let initialCode = starterCode();
@@ -449,32 +465,18 @@ async function setupCodeEditor(problem) {
         : "Nhấn Chạy để thử với input mẫu, hoặc Nộp bài để chấm toàn bộ bộ test.";
   }
 
-  const sampleSelect = document.getElementById("sampleSelect");
-  const sampleOutput = document.getElementById("sampleOutput");
-  const updateSample = () => {
-    const example = currentExamples[Number(sampleSelect.value)] || {
-      input: "",
-      output: "",
-    };
-    runInput.value = example.input;
-    sampleOutput.textContent = example.output;
-    runResultBox.hidden = true;
-    if (submitResultBox.hidden) testResultEmpty.hidden = false;
-  };
-  sampleSelect.replaceChildren();
-  currentExamples.forEach((_, index) => {
-    const option = document.createElement("option");
-    option.value = String(index);
-    option.textContent = `Ví dụ ${index + 1}`;
-    sampleSelect.append(option);
-  });
-  sampleSelect.disabled = currentExamples.length === 0;
-  sampleSelect.onchange = updateSample;
-  if (currentExamples.length) updateSample();
-  else {
-    runInput.value = "";
-    sampleOutput.textContent = "—";
+  currentTestCases = (problem.examples || []).map((example) =>
+    createTestCase(problem, example, true),
+  );
+  if (!currentTestCases.length) {
+    currentTestCases.push(
+      createTestCase(problem, { input: "", output: "" }, false),
+    );
   }
+  selectedTestCaseIndex = 0;
+  sourceMode = false;
+  renderTestCaseTabs();
+  renderTestCaseInput();
 
   runResultBox.hidden = true;
   submitResultBox.hidden = true;
@@ -525,26 +527,407 @@ async function setupCodeEditor(problem) {
   }
 }
 
+function isTwoSumLeetCode(problem) {
+  return (
+    problem?.judge_mode === "leetcode" &&
+    (problem.slug === "two-sum" || /two[\s-]*sum/i.test(problem.title || ""))
+  );
+}
+
+function parseTwoSumInput(input) {
+  const text = String(input ?? "").trim();
+  if (!text) return null;
+  const inputParts = text.split(/\s+/);
+  const count = Number(inputParts[0]);
+  const target = Number(inputParts[1]);
+  const nums = inputParts.slice(2).map(Number);
+
+  if (
+    !Number.isSafeInteger(count) ||
+    count < 2 ||
+    nums.length !== count ||
+    !Number.isSafeInteger(target) ||
+    !nums.every(Number.isSafeInteger)
+  ) {
+    return null;
+  }
+  return { nums, target };
+}
+
+function parseTwoSumSourceInput(input) {
+  let match =
+    /^\s*nums\s*=\s*\[([^\]]*)\]\s*,\s*target\s*=\s*([+-]?\d+)\s*$/i.exec(
+      input,
+    );
+  if (!match) {
+    match =
+      /^\s*\[([^\]]*)\]\s*\r?\n\s*(?:target\s*=\s*)?([+-]?\d+)\s*$/i.exec(
+        input,
+      );
+  }
+  if (!match) return null;
+
+  const values = match[1].split(",").map((value) => value.trim());
+  const nums = values.map(Number);
+  const target = Number(match[2]);
+  if (
+    values.some((value) => !value) ||
+    nums.length < 2 ||
+    !nums.every(Number.isSafeInteger) ||
+    !Number.isSafeInteger(target)
+  ) {
+    return { error: "Mảng nums và target phải chứa các số nguyên hợp lệ." };
+  }
+  return { nums, target };
+}
+
+function formatTestCaseSource(testCase) {
+  return `[${testCase.nums}]\n${testCase.target}`;
+}
+
+function formatAllTestCasesSource(testCases) {
+  return testCases.map(formatTestCaseSource).join("\n");
+}
+
+function parseAllTestCasesSource(source) {
+  const lines = String(source ?? "")
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!lines.length || lines.length % 2 !== 0) {
+    return {
+      error: "Mỗi testcase cần một dòng nums và một dòng target.",
+    };
+  }
+
+  const cases = [];
+  for (let index = 0; index < lines.length; index += 2) {
+    const parsed = parseTwoSumSourceInput(
+      `${lines[index]}\n${lines[index + 1]}`,
+    );
+    if (!parsed || parsed.error) {
+      return {
+        error: parsed?.error || "Không đọc được danh sách testcase trong Source.",
+      };
+    }
+    cases.push(parsed);
+  }
+  return { cases, error: null };
+}
+
+function updateTestCasesFromSource(parsedCases) {
+  const previousCases = currentTestCases;
+  currentTestCases = parsedCases.map((parsed, index) => {
+    const input = `${parsed.nums.length} ${parsed.target}\n${parsed.nums.join(" ")}`;
+    const sampleCase = previousCases.find(
+      (testCase) =>
+        testCase.isSample &&
+        testCase.expectedInput.trim() === input.trim(),
+    );
+    const indexedCase = previousCases[index];
+    const baseCase =
+      sampleCase ||
+      indexedCase ||
+      createTestCase(currentProblem, { input: "", output: "" }, false);
+    const nextCase = {
+      ...baseCase,
+      input,
+      nums: parsed.nums.join(", "),
+      target: String(parsed.target),
+      structured: true,
+    };
+    nextCase.sourceText = formatTestCaseSource(nextCase);
+    return nextCase;
+  });
+  selectedTestCaseIndex = Math.min(
+    selectedTestCaseIndex,
+    currentTestCases.length - 1,
+  );
+}
+
+function formatNumsField(nums) {
+  return `[${nums}]`;
+}
+
+function normalizeNumsField(value) {
+  const text = value.trim();
+  return text.startsWith("[") && text.endsWith("]")
+    ? text.slice(1, -1).trim()
+    : text;
+}
+
+function createTestCase(problem, example, isSample) {
+  const input = String(example.input ?? "");
+  const parsed = isTwoSumLeetCode(problem) ? parseTwoSumInput(input) : null;
+  const structured = isTwoSumLeetCode(problem) && (!isSample || Boolean(parsed));
+  const testCase = {
+    input,
+    expectedInput: isSample ? input : "",
+    output: String(example.output ?? ""),
+    isSample,
+    structured,
+    nums: parsed ? parsed.nums.join(", ") : "",
+    target: parsed ? String(parsed.target) : "",
+    sourceText: input,
+  };
+  if (structured) testCase.sourceText = formatTestCaseSource(testCase);
+  return testCase;
+}
+
+function formatExampleForDisplay(problem, example) {
+  if (!isTwoSumLeetCode(problem)) return example;
+
+  const parsed = parseTwoSumInput(example.input);
+  const indices = example.output.trim().split(/\s+/).map(Number);
+
+  if (
+    !parsed ||
+    indices.length !== 2 ||
+    !indices.every(
+      (index) =>
+        Number.isSafeInteger(index) &&
+        index >= 0 &&
+        index < parsed.nums.length,
+    )
+  ) {
+    return example;
+  }
+
+  return {
+    ...example,
+    input: `nums = [${parsed.nums.join(", ")}], target = ${parsed.target}`,
+    output: `[${indices.join(", ")}]`,
+  };
+}
+
+function serializeRunInput(problem, input) {
+  if (!isTwoSumLeetCode(problem)) {
+    return { input, error: null };
+  }
+
+  const parsed = parseTwoSumSourceInput(input);
+  if (parsed) {
+    if (parsed.error) return { input: "", error: parsed.error };
+    return {
+      input: `${parsed.nums.length} ${parsed.target}\n${parsed.nums.join(" ")}`,
+      error: null,
+    };
+  }
+  return /^\s*(?:nums\s*=|\[)/i.test(input)
+    ? {
+        input: "",
+        error: "Input không đúng dạng. Hãy nhập nums = [2, 7], target = 9.",
+      }
+    : { input, error: null };
+}
+
+function getActiveTestCase() {
+  return currentTestCases[selectedTestCaseIndex] || null;
+}
+
+function renderTestCaseTabs() {
+  testCaseTabs.replaceChildren();
+  currentTestCases.forEach((_, index) => {
+    const button = document.createElement("button");
+    const selected = index === selectedTestCaseIndex;
+    button.type = "button";
+    button.className = "sample-case-tab";
+    button.textContent = `Case ${index + 1}`;
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-selected", String(selected));
+    button.tabIndex = selected ? 0 : -1;
+    button.addEventListener("click", () => selectTestCase(index));
+    button.addEventListener("keydown", (event) => {
+      let nextIndex = index;
+      if (event.key === "ArrowRight") {
+        nextIndex = (index + 1) % currentTestCases.length;
+      } else if (event.key === "ArrowLeft") {
+        nextIndex =
+          (index - 1 + currentTestCases.length) % currentTestCases.length;
+      } else if (event.key === "Home") nextIndex = 0;
+      else if (event.key === "End") nextIndex = currentTestCases.length - 1;
+      else return;
+
+      event.preventDefault();
+      selectTestCase(nextIndex);
+      testCaseTabs.querySelectorAll("button")[nextIndex]?.focus();
+    });
+    testCaseTabs.append(button);
+  });
+}
+
+function renderTestCaseInput() {
+  const testCase = getActiveTestCase();
+  if (!testCase) return;
+
+  const structured = isTwoSumLeetCode(currentProblem) && testCase.structured;
+  sampleCaseHeader.hidden = structured && sourceMode;
+  leetcodeCaseFields.hidden = !structured || sourceMode;
+  rawCaseInputBlock.hidden = structured && !sourceMode;
+  toggleSourceModeButton.hidden = !structured;
+  sampleSourceFooter.hidden = !structured;
+  toggleSourceModeButton.setAttribute("aria-pressed", String(sourceMode));
+  caseInputStatus.textContent = "";
+  caseInputStatus.hidden = true;
+
+  if (structured) {
+    caseNumsInput.value = formatNumsField(testCase.nums);
+    caseTargetInput.value = testCase.target;
+    rawCaseInputHeading.textContent = "Source";
+    runInput.value = sourceMode
+      ? formatAllTestCasesSource(currentTestCases)
+      : testCase.sourceText;
+  } else {
+    rawCaseInputHeading.textContent = "Đầu vào";
+    runInput.value = testCase.input;
+  }
+  testCaseScrollArea.scrollTop = 0;
+}
+
+function selectTestCase(index) {
+  if (index < 0 || index >= currentTestCases.length) return;
+  selectedTestCaseIndex = index;
+  sourceMode = false;
+  renderTestCaseTabs();
+  renderTestCaseInput();
+  runResultBox.hidden = true;
+  if (submitResultBox.hidden) testResultEmpty.hidden = false;
+}
+
+function addTestCase() {
+  currentTestCases.push(
+    createTestCase(currentProblem, { input: "", output: "" }, false),
+  );
+  sourceMode = false;
+  selectTestCase(currentTestCases.length - 1);
+  switchTestTab("testcase");
+}
+
+function updateStructuredTestCase() {
+  const testCase = getActiveTestCase();
+  if (!testCase?.structured) return;
+
+  testCase.nums = normalizeNumsField(caseNumsInput.value);
+  testCase.target = caseTargetInput.value.trim();
+  testCase.sourceText = formatTestCaseSource(testCase);
+  runInput.value = testCase.sourceText;
+
+  const serialized = serializeRunInput(
+    currentProblem,
+    `nums = [${testCase.nums}], target = ${testCase.target}`,
+  );
+  testCase.input = serialized.error ? "" : serialized.input;
+  caseInputStatus.textContent = serialized.error || "";
+  caseInputStatus.hidden = !serialized.error;
+}
+
+function updateSourceTestCase() {
+  const activeCase = getActiveTestCase();
+  if (!activeCase) return;
+  if (!isTwoSumLeetCode(currentProblem) || !sourceMode) {
+    if (!activeCase.structured) activeCase.input = runInput.value;
+    return;
+  }
+
+  const parsed = parseAllTestCasesSource(runInput.value);
+  caseInputStatus.textContent = parsed.error || "";
+  caseInputStatus.hidden = !parsed.error;
+  if (!parsed.error) updateTestCasesFromSource(parsed.cases);
+}
+
+function toggleSourceMode() {
+  const testCase = getActiveTestCase();
+  if (!testCase?.structured) return;
+
+  if (!sourceMode) {
+    updateStructuredTestCase();
+    sourceMode = true;
+    renderTestCaseInput();
+    return;
+  }
+
+  const parsed = parseAllTestCasesSource(runInput.value);
+  if (parsed.error) {
+    caseInputStatus.textContent = parsed.error;
+    caseInputStatus.hidden = false;
+    return;
+  }
+  updateTestCasesFromSource(parsed.cases);
+  sourceMode = false;
+  renderTestCaseTabs();
+  renderTestCaseInput();
+}
+
+function getSerializedActiveTestInput() {
+  const activeCase = getActiveTestCase();
+  if (!activeCase) {
+    return { input: "", error: "Chưa có testcase để chạy." };
+  }
+
+  if (isTwoSumLeetCode(currentProblem) && activeCase.structured) {
+    let nums;
+    let target;
+    if (sourceMode) {
+      const parsed = parseAllTestCasesSource(runInput.value);
+      if (parsed.error) return { input: "", error: parsed.error };
+      const selectedCase = parsed.cases[selectedTestCaseIndex];
+      if (!selectedCase) {
+        return { input: "", error: "Không tìm thấy testcase đang chọn." };
+      }
+      nums = selectedCase.nums;
+      target = selectedCase.target;
+    } else {
+      const parsed = parseTwoSumSourceInput(
+        `nums = [${normalizeNumsField(caseNumsInput.value)}], target = ${caseTargetInput.value}`,
+      );
+      if (!parsed || parsed.error) {
+        return {
+          input: "",
+          error:
+            parsed?.error ||
+            "Input không đúng dạng. Hãy nhập nums = [2, 7], target = 9.",
+        };
+      }
+      nums = parsed.nums;
+      target = parsed.target;
+    }
+
+    return serializeRunInput(
+      currentProblem,
+      `nums = [${nums.join(", ")}], target = ${target}`,
+    );
+  }
+
+  return serializeRunInput(currentProblem, runInput.value);
+}
+
 function renderDetail(problem) {
+  const isLeetCode = problem.judge_mode === "leetcode";
   const tags = problem.tags.length
     ? `<ul class="problem-tags" aria-label="Chủ đề">${problem.tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join("")}</ul>`
     : "";
   const examples = problem.examples
     .map(
-      (example, index) => `<section class="example-block">
+      (example, index) => {
+        const displayExample = formatExampleForDisplay(problem, example);
+        return `<section class="example-block">
       <h3>Ví dụ ${index + 1}</h3>
       <div class="example-columns">
-        <div><h4>Đầu vào</h4><pre>${escapeHtml(example.input)}</pre></div>
-        <div><h4>Đầu ra</h4><pre>${escapeHtml(example.output)}</pre></div>
+        <div><h4>Đầu vào</h4><pre>${escapeHtml(displayExample.input)}</pre></div>
+        <div><h4>Đầu ra</h4><pre>${escapeHtml(displayExample.output)}</pre></div>
       </div>
-      ${example.explanation ? `<p>${escapeHtml(example.explanation)}</p>` : ""}
-    </section>`,
+      ${example.explanation ? `<p>${isLeetCode ? "<strong>Giải thích:</strong> " : ""}${escapeHtml(example.explanation)}</p>` : ""}
+    </section>`;
+      },
     )
     .join("");
+  const inputOutputSections = isLeetCode
+    ? ""
+    : `<section class="statement-section"><h2>Đầu vào</h2><pre class="statement-text">${escapeHtml(problem.input_description)}</pre></section>
+  <section class="statement-section"><h2>Đầu ra</h2><pre class="statement-text">${escapeHtml(problem.output_description)}</pre></section>`;
 
   document.getElementById("solveProblemTitle").textContent = problem.title;
-  solveModeBadge.textContent =
-    problem.judge_mode === "leetcode" ? "C++17 · LeetCode" : "C++17 · Stdio";
   problemContent.innerHTML = `<header class="problem-detail-heading">
     <span class="difficulty difficulty-${escapeHtml(problem.difficulty)}">${escapeHtml(difficultyLabel(problem.difficulty))}</span>
     <h1>${escapeHtml(problem.title)}</h1>
@@ -552,10 +935,9 @@ function renderDetail(problem) {
     <p class="problem-limits">Thời gian ${escapeHtml(problem.time_limit_ms)} ms <span aria-hidden="true">·</span> Bộ nhớ ${escapeHtml(problem.memory_limit_mb)} MB</p>
   </header>
   <section class="statement-section"><h2>Đề bài</h2><pre class="statement-text">${escapeHtml(problem.statement_md)}</pre></section>
-  <section class="statement-section"><h2>Đầu vào</h2><pre class="statement-text">${escapeHtml(problem.input_description)}</pre></section>
-  <section class="statement-section"><h2>Đầu ra</h2><pre class="statement-text">${escapeHtml(problem.output_description)}</pre></section>
-  <section class="statement-section"><h2>Giới hạn</h2><pre class="statement-text">${escapeHtml(problem.constraints_md)}</pre></section>
-  ${examples ? `<section class="statement-section"><h2>Ví dụ</h2>${examples}</section>` : ""}`;
+  ${inputOutputSections}
+  ${examples ? `<section class="statement-section"><h2>Ví dụ</h2>${examples}</section>` : ""}
+  <section class="statement-section"><h2>Giới hạn</h2><pre class="statement-text">${escapeHtml(problem.constraints_md)}</pre></section>`;
   setupCodeEditor(problem);
 }
 
@@ -581,17 +963,47 @@ async function loadSubmissionsHistory() {
     submissionsStatus.textContent = `${items.length} lần nộp gần nhất`;
     submissionsList.innerHTML = items
       .map(
-        (item) => `<div class="submission-history-row">
+        (item) => `<button class="submission-history-row" type="button" data-submission-id="${item.id}" aria-label="Xem chi tiết lần nộp lúc ${escapeHtml(item.created_at)}">
         <span class="verdict-badge verdict-${escapeHtml(item.verdict || "unknown")}">${escapeHtml(verdictLabel(item.verdict))}</span>
         <span class="submission-meta">${item.runtime_ms != null ? `${item.runtime_ms} ms` : "—"}</span>
         <span class="submission-time">${escapeHtml(item.created_at)} UTC</span>
-      </div>`,
+      </button>`,
       )
       .join("");
   } catch (error) {
     submissionsStatus.textContent = error.message;
   }
 }
+
+submissionsList.addEventListener("click", async (event) => {
+  if (!(event.target instanceof Element)) return;
+  const row = event.target.closest("[data-submission-id]");
+  if (!row) return;
+
+  const submissionId = row.dataset.submissionId;
+  if (!submissionId) return;
+  submissionsStatus.textContent = "Đang tải chi tiết lần nộp…";
+
+  try {
+    const response = await apiFetch(
+      `/api/v1/submissions/${encodeURIComponent(submissionId)}`,
+    );
+    if (response.status === 401) {
+      clearSession();
+      window.location.replace("/login?expired=1");
+      return;
+    }
+    if (!response.ok) {
+      throw new Error(`Không tải được chi tiết lần nộp (HTTP ${response.status}).`);
+    }
+
+    const result = await response.json();
+    submissionsStatus.textContent = "Đang xem chi tiết lần nộp đã chọn.";
+    renderSubmitResult(result);
+  } catch (error) {
+    submissionsStatus.textContent = error.message;
+  }
+});
 
 function switchSolveTab(tab) {
   const showDesc = tab === "desc";
@@ -618,6 +1030,11 @@ tabDescBtn.addEventListener("click", () => switchSolveTab("desc"));
 tabSubmissionsBtn.addEventListener("click", () => switchSolveTab("submissions"));
 tabTestcaseBtn.addEventListener("click", () => switchTestTab("testcase"));
 tabTestResultBtn.addEventListener("click", () => switchTestTab("result"));
+addTestCaseButton.addEventListener("click", addTestCase);
+caseNumsInput.addEventListener("input", updateStructuredTestCase);
+caseTargetInput.addEventListener("input", updateStructuredTestCase);
+runInput.addEventListener("input", updateSourceTestCase);
+toggleSourceModeButton.addEventListener("click", toggleSourceMode);
 
 async function loadDetail(slug) {
   document.body.classList.add("is-solving");
@@ -647,15 +1064,27 @@ async function loadDetail(slug) {
   }
 }
 
-function showRunResult(title, isOk, stdout, stderr) {
+function showRunResult(title, isOk, stdout, stderr, expectedOutput = null) {
   switchTestTab("result");
   testResultEmpty.hidden = true;
   submitResultBox.hidden = true;
   runResultBox.hidden = false;
   runResultTitle.textContent = title;
   runResultTitle.className = isOk ? "run-result-title-ok" : "run-result-title-err";
-  runResultOutput.textContent = stdout || (isOk ? "(không có output)" : "");
+  runResultOutput.textContent = stdout
+    ? formatRunOutput(stdout)
+    : isOk
+      ? "(không có output)"
+      : "";
   runResultOutput.hidden = !stdout && !isOk;
+  runResultOutput.classList.toggle(
+    "run-result-output-err",
+    !isOk && Boolean(stdout),
+  );
+  runResultExpectedBox.hidden = expectedOutput === null;
+  runResultExpected.textContent = expectedOutput
+    ? formatRunOutput(expectedOutput)
+    : "";
   if (stderr) {
     runResultError.textContent = stderr;
     runResultError.hidden = false;
@@ -663,6 +1092,40 @@ function showRunResult(title, isOk, stdout, stderr) {
     runResultError.textContent = "";
     runResultError.hidden = true;
   }
+}
+
+function parseTwoSumOutput(output) {
+  const values = output.trim().split(/\s+/).map(Number);
+  return values.length === 2 && values.every(Number.isSafeInteger)
+    ? values
+    : null;
+}
+
+function formatRunOutput(output) {
+  if (
+    currentProblem?.judge_mode === "leetcode" &&
+    currentProblem.slug === "two-sum"
+  ) {
+    const indices = parseTwoSumOutput(output);
+    if (indices) return `[${indices.join(", ")}]`;
+  }
+  return output.trim();
+}
+
+function runOutputMatches(actual, expected) {
+  if (
+    currentProblem?.judge_mode === "leetcode" &&
+    currentProblem.slug === "two-sum"
+  ) {
+    const actualIndices = parseTwoSumOutput(actual)?.sort((a, b) => a - b);
+    const expectedIndices = parseTwoSumOutput(expected)?.sort((a, b) => a - b);
+    if (!actualIndices || !expectedIndices) return false;
+    return (
+      actualIndices[0] === expectedIndices[0] &&
+      actualIndices[1] === expectedIndices[1]
+    );
+  }
+  return actual.trim() === expected.trim();
 }
 
 function renderSubmitResult(result) {
@@ -709,6 +1172,9 @@ function renderSubmitResult(result) {
       </div>`;
     })
     .join("");
+
+  submitSourceDetails.hidden = !result.source_code;
+  submitSourceCode.textContent = result.source_code || "";
 }
 
 runCodeButton.addEventListener("click", async () => {
@@ -723,6 +1189,13 @@ runCodeButton.addEventListener("click", async () => {
     return;
   }
 
+  const activeTestCase = getActiveTestCase();
+  const serializedInput = getSerializedActiveTestInput();
+  if (serializedInput.error) {
+    showRunResult("Input không hợp lệ", false, "", serializedInput.error);
+    return;
+  }
+
   runCodeButton.disabled = true;
   submitCodeButton.disabled = true;
   runCodeButton.textContent = "Đang chạy…";
@@ -734,7 +1207,7 @@ runCodeButton.addEventListener("click", async () => {
       `/api/v1/problems/${encodeURIComponent(currentSlug)}/run`,
       {
         method: "POST",
-        body: JSON.stringify({ code, input: runInput.value }),
+        body: JSON.stringify({ code, input: serializedInput.input }),
       },
     );
     if (response.status === 401) {
@@ -757,25 +1230,25 @@ runCodeButton.addEventListener("click", async () => {
       error: "Không chạy được",
     };
     let title = kindLabels[result.kind] || "Kết quả chạy";
-    const sampleSelect = document.getElementById("sampleSelect");
-    const activeExample = currentExamples[Number(sampleSelect.value)];
-    const expected = activeExample ? activeExample.output.trim() : "";
-    if (
-      result.kind === "success" &&
-      activeExample &&
-      runInput.value === activeExample.input &&
-      expected
-    ) {
-      const actual = (result.stdout || "").trim();
-      title += actual === expected
+    const expected = activeTestCase?.output.trim() || "";
+    const isSampleInput = Boolean(
+      activeTestCase?.isSample &&
+        serializedInput.input.trim() === activeTestCase.expectedInput.trim() &&
+        expected,
+    );
+    let outputMatches = result.kind === "success";
+    if (result.kind === "success" && isSampleInput) {
+      outputMatches = runOutputMatches(result.stdout || "", expected);
+      title += outputMatches
         ? " · Khớp đầu ra mẫu"
         : " · Chưa khớp đầu ra mẫu";
     }
     showRunResult(
       title,
-      result.kind === "success",
+      outputMatches,
       result.stdout || "",
       result.stderr || "",
+      isSampleInput ? expected : null,
     );
   } catch (error) {
     showRunResult(
@@ -832,11 +1305,35 @@ submitCodeButton.addEventListener("click", async () => {
       return;
     }
 
-    const data = await response.json().catch(() => null);
+    let data = await response.json().catch(() => null);
     if (!response.ok || !data) {
       throw new Error(
         data?.stderr || `Nộp bài thất bại (HTTP ${response.status}).`,
       );
+    }
+
+    if (response.status === 202 && data.submission_id) {
+      let submission = data;
+      for (let attempt = 0; attempt < 120; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        const pollResponse = await apiFetch(
+          `/api/v1/submissions/${encodeURIComponent(data.submission_id)}`,
+        );
+        if (!pollResponse.ok) {
+          throw new Error(`Không lấy được trạng thái nộp bài (HTTP ${pollResponse.status}).`);
+        }
+        submission = await pollResponse.json();
+        if (submission.status === "finished" || submission.status === "cancelled") {
+          break;
+        }
+        submitSummaryText.textContent = submission.status === "running"
+          ? "Đang chạy bộ test…"
+          : "Bài nộp đang chờ trong hàng đợi…";
+      }
+      if (submission.status !== "finished" && submission.status !== "cancelled") {
+        throw new Error("Bài nộp chưa hoàn tất trong thời gian chờ.");
+      }
+      data = submission;
     }
 
     renderSubmitResult(data);

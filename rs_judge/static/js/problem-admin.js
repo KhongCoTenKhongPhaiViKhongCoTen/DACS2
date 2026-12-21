@@ -1,16 +1,23 @@
 const listView = document.getElementById("authorListView");
-const formView = document.getElementById("authorFormView");
+const listMain = document.getElementById("authorMainList");
+const formView = document.getElementById("authorMainForm");
 const form = document.getElementById("problemForm");
 const listStatus = document.getElementById("authorListStatus");
 const formStatus = document.getElementById("authorFormStatus");
+const saveToast = document.getElementById("saveToast");
 const exampleList = document.getElementById("exampleList");
 const testList = document.getElementById("testList");
+const testTabs = document.getElementById("testTabs");
+const testListEmpty = document.getElementById("testListEmpty");
 const judgeModeSelect = document.getElementById("judgeMode");
-const leetcodeWorkspaceSection = document.getElementById(
-  "leetcodeWorkspaceSection",
-);
+const rightColumn = document.getElementById("rightColumn");
 const starterCodeInput = document.getElementById("starterCodeInput");
 const driverCodeInput = document.getElementById("driverCodeInput");
+const codeEditorHost = document.getElementById("codeEditor");
+const codeFilePath = document.getElementById("codeFilePath");
+const codeFileButtons = [
+  ...document.querySelectorAll("[data-code-file]"),
+];
 const importTestFilesInput = document.getElementById("importTestFiles");
 const importTestFilesBtn = document.getElementById("importTestFilesBtn");
 const testDropzone = document.getElementById("testDropzone");
@@ -25,7 +32,23 @@ let problemId =
   null;
 let version = null;
 let editor = null;
+let codeEditor = null;
+let activeCodeFile = "solution";
 let editorReady = Promise.resolve(null);
+let selectedTestIndex = 0;
+let saveToastTimer = null;
+
+function showSaveToast(message, kind, duration = 0) {
+  clearTimeout(saveToastTimer);
+  saveToast.dataset.kind = kind;
+  saveToast.textContent = message;
+  saveToast.hidden = false;
+  if (duration > 0) {
+    saveToastTimer = setTimeout(() => {
+      saveToast.hidden = true;
+    }, duration);
+  }
+}
 
 function escapeHtml(value) {
   return String(value ?? "").replace(
@@ -131,13 +154,32 @@ function initializeMonaco() {
       statementFallback.hidden = true;
       statementFallback.required = false;
       editor.onDidChangeModelContent(renderPublishReadiness);
+      codeEditor = window.monaco.editor.create(codeEditorHost, {
+        value: starterCodeInput.value || DEFAULT_STARTER_CODE,
+        language: "cpp",
+        theme: "vs-dark",
+        automaticLayout: true,
+        minimap: { enabled: false },
+        fontSize: 14,
+        scrollBeyondLastLine: false,
+        scrollbar: {
+          vertical: "visible",
+          horizontal: "auto",
+          alwaysConsumeMouseWheel: true,
+        },
+        tabSize: 4,
+      });
+      codeEditor.onDidChangeModelContent(syncActiveCodeInput);
+      updateCodeEditorVisibility();
       monacoStatus.textContent = "Soạn đề bằng Markdown.";
       return editor;
     } catch {
       statementEditor.hidden = true;
       statementFallback.hidden = false;
+      codeEditorHost.hidden = true;
+      updateCodeEditorVisibility();
       monacoStatus.textContent =
-        "Không tải được Monaco; có thể soạn đề bằng ô văn bản bên dưới.";
+        "Không tải được Monaco; có thể soạn đề và mã nguồn bằng ô văn bản.";
       return null;
     }
   })();
@@ -207,7 +249,47 @@ int main() {
 }`;
 
 function toggleLeetcodeWorkspace() {
-  leetcodeWorkspaceSection.hidden = judgeModeSelect.value !== "leetcode";
+  rightColumn.classList.toggle(
+    "is-code-hidden",
+    judgeModeSelect.value !== "leetcode",
+  );
+}
+
+function activeCodeInput() {
+  return activeCodeFile === "driver" ? driverCodeInput : starterCodeInput;
+}
+
+function syncActiveCodeInput() {
+  if (codeEditor) activeCodeInput().value = codeEditor.getValue();
+}
+
+function updateCodeEditorVisibility() {
+  const hasCodeEditor = Boolean(codeEditor);
+  codeEditorHost.hidden = !hasCodeEditor;
+  starterCodeInput.hidden =
+    hasCodeEditor || activeCodeFile !== "solution";
+  driverCodeInput.hidden = hasCodeEditor || activeCodeFile !== "driver";
+}
+
+function updateCodeFileSelection() {
+  const fileName =
+    activeCodeFile === "driver" ? "main.cpp" : "Solution.cpp";
+  for (const button of codeFileButtons) {
+    const selected = button.dataset.codeFile === activeCodeFile;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  }
+  codeFilePath.textContent =
+    `Solution/problems/${problemId || "new"}/${fileName}`;
+  codeEditorHost.setAttribute("aria-label", `Nội dung ${fileName}`);
+}
+
+function selectCodeFile(file) {
+  syncActiveCodeInput();
+  activeCodeFile = file;
+  updateCodeFileSelection();
+  if (codeEditor) codeEditor.setValue(activeCodeInput().value);
+  updateCodeEditorVisibility();
 }
 
 function formatBytes(text) {
@@ -268,6 +350,63 @@ function createTestPane(labelText, key, value, fileAccept) {
   return pane;
 }
 
+function updateTestSelection() {
+  const items = [...testList.querySelectorAll(".test-file-card")];
+  testTabs.hidden = items.length === 0;
+  testListEmpty.hidden = items.length > 0;
+  items.forEach((item, index) => {
+    const selected = index === selectedTestIndex;
+    item.hidden = !selected;
+    const tab = testTabs.querySelector(`[data-test-index="${index}"]`);
+    if (!tab) return;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  });
+}
+
+function renderTestTabs() {
+  const items = [...testList.querySelectorAll(".test-file-card")];
+  selectedTestIndex = Math.max(
+    0,
+    Math.min(selectedTestIndex, items.length - 1),
+  );
+  testTabs.replaceChildren();
+  items.forEach((item, index) => {
+    const tabId = `test-tab-${index + 1}`;
+    item.id = `test-panel-${index + 1}`;
+    item.setAttribute("role", "tabpanel");
+    item.setAttribute("aria-labelledby", tabId);
+    item.tabIndex = 0;
+
+    const tab = document.createElement("button");
+    tab.id = tabId;
+    tab.type = "button";
+    tab.className = "test-selector-tab";
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", item.id);
+    tab.dataset.testIndex = String(index);
+    tab.textContent = `Test ${index + 1}`;
+    tab.addEventListener("click", () => {
+      selectedTestIndex = index;
+      updateTestSelection();
+    });
+    testTabs.append(tab);
+  });
+  updateTestSelection();
+}
+
+testTabs.addEventListener("keydown", (event) => {
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  const tabs = [...testTabs.querySelectorAll('[role="tab"]')];
+  const currentIndex = tabs.indexOf(event.target);
+  if (currentIndex < 0 || tabs.length < 2) return;
+  event.preventDefault();
+  const direction = event.key === "ArrowRight" ? 1 : -1;
+  const nextIndex = (currentIndex + direction + tabs.length) % tabs.length;
+  tabs[nextIndex].focus();
+  tabs[nextIndex].click();
+});
+
 function addTest(test = {}) {
   const item = document.createElement("article");
   item.className = "author-repeat-item test-file-card";
@@ -287,7 +426,25 @@ function addTest(test = {}) {
     test.is_hidden !== false;
   item.querySelector("[data-field=score]").value = test.score ?? 0;
   item.querySelector("[data-remove]").addEventListener("click", () => {
+    const items = [...testList.querySelectorAll(".test-file-card")];
+    const removedIndex = items.indexOf(item);
     item.remove();
+    if (removedIndex < selectedTestIndex) {
+      selectedTestIndex -= 1;
+    } else if (removedIndex === selectedTestIndex) {
+      const remainingCount = testList.querySelectorAll(".test-file-card").length;
+      selectedTestIndex =
+        remainingCount > 0 ? Math.min(removedIndex, remainingCount - 1) : 0;
+    }
+    renderTestTabs();
+    const selectedTab = testTabs.querySelector(
+      `[data-test-index="${selectedTestIndex}"]`,
+    );
+    if (selectedTab) {
+      selectedTab.focus();
+    } else {
+      document.getElementById("addTest").focus();
+    }
     refreshTestFileNames();
     renderPublishReadiness();
   });
@@ -295,6 +452,8 @@ function addTest(test = {}) {
     .querySelector("[data-field=is_hidden]")
     .addEventListener("change", refreshTestFileNames);
   testList.append(item);
+  selectedTestIndex = testList.querySelectorAll(".test-file-card").length - 1;
+  renderTestTabs();
   refreshTestFileNames();
 }
 
@@ -305,12 +464,19 @@ function refreshTestFileNames() {
     item.querySelector("[data-test-title]").textContent = `Test ${index + 1}`;
     const inName = `tests/v${ver}/${number}.in`;
     const outName = `tests/v${ver}/${number}.out`;
-    item.querySelector('[data-pane-name="input"]').textContent = inName;
+    const inLabel = `${number}.in`;
+    const outLabel = `${number}.out`;
+    const inputName = item.querySelector('[data-pane-name="input"]');
+    inputName.textContent = inLabel;
+    inputName.title = inName;
     item
       .querySelector('[data-field="input"]')
       .setAttribute("aria-label", `Tệp ${inName}`);
-    item.querySelector('[data-pane-name="expected_output"]').textContent =
-      outName;
+    const outputName = item.querySelector(
+      '[data-pane-name="expected_output"]',
+    );
+    outputName.textContent = outLabel;
+    outputName.title = outName;
     item
       .querySelector('[data-field="expected_output"]')
       .setAttribute("aria-label", `Tệp ${outName}`);
@@ -364,6 +530,7 @@ async function importTestFiles(fileList) {
   ) {
     cards[0].remove();
   }
+  const firstImportedIndex = testList.querySelectorAll(".test-file-card").length;
 
   for (const pair of sorted) {
     addTest({
@@ -373,6 +540,8 @@ async function importTestFiles(fileList) {
       score: 10,
     });
   }
+  selectedTestIndex = firstImportedIndex;
+  renderTestTabs();
   renderPublishReadiness();
   formStatus.textContent = `Đã nạp ${sorted.length} test từ tệp.`;
 }
@@ -386,6 +555,10 @@ function setForm(data = {}) {
   judgeModeSelect.value = data.judge_mode || "leetcode";
   starterCodeInput.value = data.starter_code || DEFAULT_STARTER_CODE;
   driverCodeInput.value = data.driver_code || DEFAULT_DRIVER_CODE;
+  activeCodeFile = "solution";
+  updateCodeFileSelection();
+  if (codeEditor) codeEditor.setValue(starterCodeInput.value);
+  updateCodeEditorVisibility();
   toggleLeetcodeWorkspace();
   document.getElementById("inputDescription").value =
     data.input_description || "";
@@ -396,14 +569,19 @@ function setForm(data = {}) {
   if (editor) editor.setValue(statementFallback.value);
   exampleList.replaceChildren();
   testList.replaceChildren();
+  testTabs.replaceChildren();
+  selectedTestIndex = 0;
   (data.examples || []).forEach(addExample);
   (data.test_cases || []).forEach(addTest);
   if (!exampleList.children.length) addExample();
   if (!testList.children.length) addTest();
+  selectedTestIndex = 0;
+  renderTestTabs();
   renderPublishReadiness();
 }
 
 function readForm() {
+  syncActiveCodeInput();
   return {
     slug: document.getElementById("slug").value.trim(),
     title: document.getElementById("title").value.trim(),
@@ -553,16 +731,20 @@ async function loadList() {
   }
 }
 
-async function saveDraft(event) {
+async function saveDraft(event, { notify = true } = {}) {
   event?.preventDefault();
   if (!form.reportValidity()) return false;
   const payload = readForm();
   if (!payload.statement_md.trim()) {
     formStatus.textContent = "Hãy nhập nội dung đề bài trước khi lưu.";
+    if (notify) {
+      showSaveToast("Hãy nhập nội dung đề bài trước khi lưu.", "error", 8000);
+    }
     return false;
   }
   saveButton.disabled = true;
   formStatus.textContent = "Đang lưu…";
+  if (notify) showSaveToast("Đang lưu bài tập…", "pending");
   try {
     const response = await apiFetch(
       problemId
@@ -591,17 +773,22 @@ async function saveDraft(event) {
     if (!problemId) {
       problemId = String(result.id);
       window.history.replaceState({}, "", `/admin/problems/${problemId}/edit`);
+      updateCodeFileSelection();
     }
     version = result.version;
     setEditState({ ...result, status: result.status });
-    formStatus.textContent =
+    const message =
       result.status === "published"
         ? `Đã lưu và cập nhật phiên bản ${version} đang công khai.`
         : "Đã lưu bản nháp.";
+    formStatus.textContent = message;
+    if (notify) showSaveToast(message, "success", 5000);
     return true;
   } catch (error) {
-    formStatus.textContent =
+    const message =
       error instanceof TypeError ? "Không kết nối được server." : error.message;
+    formStatus.textContent = message;
+    if (notify) showSaveToast(message, "error", 8000);
     return false;
   } finally {
     saveButton.disabled = false;
@@ -639,7 +826,7 @@ async function publishProblem() {
       "Chưa thể xuất bản. Hoàn thiện các mục còn thiếu trong danh sách điều kiện.";
     return;
   }
-  if (!(await saveDraft())) return;
+  if (!(await saveDraft(undefined, { notify: false }))) return;
   publishButton.disabled = true;
   formStatus.textContent = "Đang kiểm tra và xuất bản…";
   try {
@@ -670,6 +857,23 @@ document
   .getElementById("addExample")
   .addEventListener("click", () => addExample());
 document.getElementById("addTest").addEventListener("click", () => addTest());
+const descriptionTabs = [
+  ...document.querySelectorAll(".admin-tab-btn[data-tab]"),
+];
+for (const tab of descriptionTabs) {
+  tab.addEventListener("click", () => {
+    for (const candidate of descriptionTabs) {
+      const selected = candidate === tab;
+      candidate.classList.toggle("active", selected);
+      candidate.setAttribute("aria-selected", String(selected));
+      document.getElementById(candidate.getAttribute("aria-controls")).hidden =
+        !selected;
+    }
+    if (tab.dataset.tab === "statement" && editor) {
+      requestAnimationFrame(() => editor.layout());
+    }
+  });
+}
 judgeModeSelect.addEventListener("change", toggleLeetcodeWorkspace);
 importTestFilesBtn.addEventListener("click", () => importTestFilesInput.click());
 importTestFilesInput.addEventListener("change", async () => {
@@ -688,20 +892,29 @@ testDropzone.addEventListener("drop", async (event) => {
   testDropzone.classList.remove("is-dragover");
   await importTestFiles(event.dataTransfer?.files || []);
 });
+for (const button of codeFileButtons) {
+  button.addEventListener("click", () =>
+    selectCodeFile(button.dataset.codeFile),
+  );
+}
 form.addEventListener("submit", saveDraft);
+saveButton.addEventListener("click", saveDraft);
 form.addEventListener("input", renderPublishReadiness);
 form.addEventListener("change", renderPublishReadiness);
 publishButton.addEventListener("click", publishProblem);
 archiveButton.addEventListener("click", archiveProblem);
 
 if (window.location.pathname === "/admin/problems") {
+  listMain.hidden = false;
   formView.hidden = true;
   listView.hidden = false;
   loadList();
 } else {
+  listMain.hidden = true;
   listView.hidden = true;
   formView.hidden = false;
   form.hidden = true;
+  formStatus.textContent = "Đang tải dữ liệu bài tập…";
   (async () => {
     try {
       const permission = await apiFetch("/api/v1/admin/problems");
@@ -713,13 +926,18 @@ if (window.location.pathname === "/admin/problems") {
         );
       }
       initializeMonaco();
-      form.hidden = false;
       if (problemId) {
         await loadProblem(problemId);
       } else {
         await editorReady;
         setForm();
       }
+      form.hidden = false;
+      formStatus.textContent = "";
+      requestAnimationFrame(() => {
+        editor?.layout();
+        codeEditor?.layout();
+      });
       renderPublishReadiness();
     } catch (error) {
       formStatus.textContent =

@@ -6,7 +6,7 @@ use sqlx::{MySqlPool, Row};
 
 use crate::models::auth::Claims;
 
-const ACCESS_TOKEN_LIFETIME_SECONDS: u64 = 3600; // 1 giờ
+const ACCESS_TOKEN_LIFETIME_SECONDS: u64 = 24 * 60 * 60; // 1 giờ
 const REFRESH_TOKEN_LIFETIME_SECONDS: u64 = 60 * 60 * 24 * 30; // 30 ngày
 
 /// Lưu hash của đúng chuỗi token đã gửi tới client.

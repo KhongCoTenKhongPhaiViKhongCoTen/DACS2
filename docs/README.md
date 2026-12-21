@@ -1,6 +1,6 @@
 # Online Judge — tài liệu thiết kế và triển khai
 
-Bộ tài liệu này mô tả đề tài **Xây dựng nền tảng luyện tập và chấm bài lập trình trực tuyến**. Phân biệt tài liệu thiết kế mục tiêu với những gì đã có trong mã nguồn: backend Rust/Axum hiện phục vụ trang HTML/CSS/JavaScript và luồng đăng ký, đăng nhập cơ bản. Các phần bài tập, gửi bài, chấm C++17 và quyền quản trị trong thiết kế chưa mặc nhiên được xem là đã triển khai.
+Bộ tài liệu này mô tả đề tài **Xây dựng nền tảng luyện tập và chấm bài lập trình trực tuyến**. Backend Rust/Axum hiện phục vụ trang HTML/CSS/JavaScript, xác thực, bài tập, nộp bài qua hàng đợi và chấm C++17. Worker demo vẫn chạy trong tiến trình API; cấu trúc mục tiêu dành cho worker production tách biệt được ghi trong tài liệu thiết kế.
 
 ## Tài liệu
 

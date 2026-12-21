@@ -59,7 +59,8 @@ pub struct SubmitTestResult {
 #[derive(Serialize)]
 pub struct SubmitResponse {
     submission_id: u64,
-    verdict: String,
+    status: String,
+    verdict: Option<String>,
     passed_count: usize,
     total_count: usize,
     earned_score: u32,
@@ -72,6 +73,7 @@ pub struct SubmitResponse {
 #[derive(FromRow, Serialize)]
 pub struct SubmissionSummary {
     id: u64,
+    status: String,
     verdict: Option<String>,
     runtime_ms: Option<u32>,
     created_at: String,
@@ -301,8 +303,13 @@ pub async fn run(
         ));
     }
 
-    let driver_code = load_driver_code(&problem)
-        .map_err(|status| error(status, "error", "Không đọc được file driver main.cpp của bài."))?;
+    let driver_code = load_driver_code(&problem).map_err(|status| {
+        error(
+            status,
+            "error",
+            "Không đọc được file driver main.cpp của bài.",
+        )
+    })?;
     let limits = runner::RunLimits {
         time_limit_ms: problem.time_limit_ms,
         memory_limit_mb: problem.memory_limit_mb,
@@ -319,7 +326,7 @@ pub async fn submit(
     Extension(user): Extension<AuthUser>,
     Path(slug): Path<String>,
     Json(input): Json<SubmitCodeInput>,
-) -> Result<Json<SubmitResponse>, (StatusCode, Json<runner::RunOutput>)> {
+) -> Result<(StatusCode, Json<SubmitResponse>), (StatusCode, Json<runner::RunOutput>)> {
     let error = |status, kind: &str, message: &str| {
         (
             status,
@@ -358,42 +365,24 @@ pub async fn submit(
     }
     let _ = upsert_draft(&state, &user, problem.id, &code).await;
 
-    let stored_tests = problem_files::load_test_cases(
-        &state.db,
-        problem.id,
-        Some(&problem.slug),
-        problem.version,
-    )
-    .await
-    .map_err(|err| {
-        tracing::error!(problem_id = problem.id, %err, "Could not load test case files");
+    let mut tx = state.db.begin().await.map_err(|err| {
+        tracing::error!("Could not start submission transaction: {err}");
         error(
             StatusCode::INTERNAL_SERVER_ERROR,
             "error",
-            "Không đọc được tệp test case của bài tập.",
+            "Không tạo được bản ghi bài nộp.",
         )
     })?;
 
-    if stored_tests.is_empty() {
-        return Err(error(
-            StatusCode::BAD_REQUEST,
-            "error",
-            "Bài tập chưa có bộ test để chấm.",
-        ));
-    }
-
-    let driver_code = load_driver_code(&problem)
-        .map_err(|status| error(status, "error", "Không đọc được file driver main.cpp của bài."))?;
-
     let insert = sqlx::query(
         "INSERT INTO submissions (user_id, problem_id, problem_version, language, source_code, status, started_at) \
-         VALUES (?, ?, ?, 'cpp17', ?, 'running', CURRENT_TIMESTAMP(3))",
+         VALUES (?, ?, ?, 'cpp17', ?, 'queued', NULL)",
     )
     .bind(user.user_id as i64)
     .bind(problem.id as i64)
     .bind(problem.version as i64)
     .bind(&code)
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await
     .map_err(|err| {
         tracing::error!("Could not insert submission: {err}");
@@ -405,133 +394,46 @@ pub async fn submit(
     })?;
     let submission_id = insert.last_insert_id();
 
-    let inputs: Vec<String> = stored_tests.iter().map(|t| t.input.clone()).collect();
-    let limits = runner::RunLimits {
-        time_limit_ms: problem.time_limit_ms,
-        memory_limit_mb: problem.memory_limit_mb,
-    };
+    sqlx::query(
+        "INSERT INTO judge_jobs (submission_id, state, attempts, available_at) \
+         VALUES (?, 'queued', 0, CURRENT_TIMESTAMP(3))",
+    )
+    .bind(submission_id as i64)
+    .execute(&mut *tx)
+    .await
+    .map_err(|err| {
+        tracing::error!("Could not insert judge job: {err}");
+        error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "error",
+            "Không tạo được hàng đợi chấm bài.",
+        )
+    })?;
 
-    let outcome = match runner::judge_cpp17(&code, driver_code.as_deref(), &inputs, &limits).await
-    {
-        Ok(outcome) => outcome,
-        Err(err) => {
-            let _ = sqlx::query(
-                "UPDATE submissions SET status = 'finished', verdict = 'system_error', finished_at = CURRENT_TIMESTAMP(3) WHERE id = ?",
-            )
-            .bind(submission_id as i64)
-            .execute(&state.db)
-            .await;
-            return Err(map_runner_error(err, error));
-        }
-    };
+    tx.commit().await.map_err(|err| {
+        tracing::error!("Could not commit submission: {err}");
+        error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "error",
+            "Không tạo được bài nộp.",
+        )
+    })?;
 
-    let total_count = stored_tests.len();
-    let total_score: u32 = stored_tests.iter().map(|t| t.score).sum();
-
-    match outcome {
-        runner::JudgeOutcome::CompileError { message } => {
-            let _ = sqlx::query(
-                "UPDATE submissions SET status = 'finished', verdict = 'compilation_error', compile_message = ?, finished_at = CURRENT_TIMESTAMP(3) \
-                 WHERE id = ?",
-            )
-            .bind(&message)
-            .bind(submission_id as i64)
-            .execute(&state.db)
-            .await;
-
-            Ok(Json(SubmitResponse {
-                submission_id,
-                verdict: "compilation_error".to_owned(),
-                passed_count: 0,
-                total_count,
-                earned_score: 0,
-                total_score,
-                runtime_ms: 0,
-                compile_message: Some(message),
-                results: Vec::new(),
-            }))
-        }
-        runner::JudgeOutcome::Executed { tests } => {
-            let mut overall_verdict = "accepted".to_owned();
-            let mut passed_count = 0usize;
-            let mut earned_score = 0u32;
-            let mut total_runtime_ms = 0u32;
-            let mut results = Vec::with_capacity(total_count);
-
-            for (test, exec) in stored_tests.iter().zip(tests.iter()) {
-                let test_verdict = if exec.exit_code == Some(124) {
-                    "time_limit_exceeded"
-                } else if exec.exit_code != Some(0) {
-                    "runtime_error"
-                } else if runner::normalize_judge_output(&exec.stdout)
-                    == runner::normalize_judge_output(&test.expected_output)
-                {
-                    "accepted"
-                } else {
-                    "wrong_answer"
-                };
-
-                if test_verdict == "accepted" {
-                    passed_count += 1;
-                    earned_score = earned_score.saturating_add(test.score);
-                } else if overall_verdict == "accepted" {
-                    overall_verdict = test_verdict.to_owned();
-                }
-
-                total_runtime_ms = total_runtime_ms.saturating_add(exec.runtime_ms);
-
-                let _ = sqlx::query(
-                    "INSERT INTO submission_test_results (submission_id, ordinal, verdict, runtime_ms) \
-                     VALUES (?, ?, ?, ?)",
-                )
-                .bind(submission_id as i64)
-                .bind(test.ordinal as i64)
-                .bind(test_verdict)
-                .bind(exec.runtime_ms as i64)
-                .execute(&state.db)
-                .await;
-
-                results.push(SubmitTestResult {
-                    ordinal: test.ordinal,
-                    is_hidden: test.is_hidden,
-                    verdict: test_verdict.to_owned(),
-                    runtime_ms: exec.runtime_ms,
-                    score: if test_verdict == "accepted" {
-                        test.score
-                    } else {
-                        0
-                    },
-                    input: (!test.is_hidden).then(|| test.input.clone()),
-                    expected_output: (!test.is_hidden).then(|| test.expected_output.clone()),
-                    actual_output: (!test.is_hidden).then(|| exec.stdout.clone()),
-                    stderr: (!test.is_hidden && !exec.stderr.is_empty())
-                        .then(|| exec.stderr.clone()),
-                });
-            }
-
-            let _ = sqlx::query(
-                "UPDATE submissions SET status = 'finished', verdict = ?, runtime_ms = ?, finished_at = CURRENT_TIMESTAMP(3) \
-                 WHERE id = ?",
-            )
-            .bind(&overall_verdict)
-            .bind(total_runtime_ms as i64)
-            .bind(submission_id as i64)
-            .execute(&state.db)
-            .await;
-
-            Ok(Json(SubmitResponse {
-                submission_id,
-                verdict: overall_verdict,
-                passed_count,
-                total_count,
-                earned_score,
-                total_score,
-                runtime_ms: total_runtime_ms,
-                compile_message: None,
-                results,
-            }))
-        }
-    }
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(SubmitResponse {
+            submission_id,
+            status: "queued".to_owned(),
+            verdict: None,
+            passed_count: 0,
+            total_count: 0,
+            earned_score: 0,
+            total_score: 0,
+            runtime_ms: 0,
+            compile_message: None,
+            results: Vec::new(),
+        }),
+    ))
 }
 
 pub async fn list_submissions(
@@ -544,7 +446,7 @@ pub async fn list_submissions(
     };
 
     let rows = sqlx::query_as::<_, SubmissionSummary>(
-        "SELECT id, verdict, runtime_ms, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at \
+        "SELECT id, status, verdict, runtime_ms, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at \
          FROM submissions WHERE user_id = ? AND problem_id = ? \
          ORDER BY created_at DESC, id DESC LIMIT 20",
     )
@@ -555,4 +457,125 @@ pub async fn list_submissions(
     .map_err(database_status)?;
 
     Ok(Json(rows))
+}
+
+#[derive(Serialize)]
+pub struct SubmissionDetail {
+    submission_id: u64,
+    status: String,
+    verdict: Option<String>,
+    source_code: String,
+    passed_count: usize,
+    total_count: usize,
+    earned_score: u32,
+    total_score: u32,
+    runtime_ms: u32,
+    compile_message: Option<String>,
+    results: Vec<SubmitTestResult>,
+}
+
+pub async fn get_submission(
+    State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
+    Path(submission_id): Path<u64>,
+) -> Result<Json<SubmissionDetail>, StatusCode> {
+    let row = sqlx::query(
+        "SELECT id, user_id, problem_id, problem_version, status, verdict, source_code, runtime_ms, compile_message \
+         FROM submissions WHERE id = ? LIMIT 1",
+    )
+    .bind(submission_id as i64)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(database_status)?
+    .ok_or(StatusCode::NOT_FOUND)?;
+
+    let owner_id: u64 = row.try_get("user_id").map_err(database_status)?;
+    if owner_id != user.user_id {
+        return Err(StatusCode::NOT_FOUND);
+    }
+
+    let status: String = row.try_get("status").map_err(database_status)?;
+    let verdict: Option<String> = row.try_get("verdict").map_err(database_status)?;
+    let source_code: String = row.try_get("source_code").map_err(database_status)?;
+    let runtime_ms: Option<u32> = row.try_get("runtime_ms").map_err(database_status)?;
+    let compile_message: Option<String> =
+        row.try_get("compile_message").map_err(database_status)?;
+    let problem_id: u64 = row.try_get("problem_id").map_err(database_status)?;
+    let problem_version: u32 = row.try_get("problem_version").map_err(database_status)?;
+
+    let problem_row = sqlx::query("SELECT slug FROM problems WHERE id = ? LIMIT 1")
+        .bind(problem_id as i64)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(database_status)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let slug: String = problem_row.try_get("slug").map_err(database_status)?;
+
+    let stored_tests =
+        problem_files::load_test_cases(&state.db, problem_id, Some(&slug), problem_version)
+            .await
+            .map_err(database_status)?;
+    let total_count = stored_tests.len();
+    let total_score = stored_tests.iter().map(|test| test.score).sum();
+
+    let result_rows = sqlx::query(
+        "SELECT ordinal, verdict, runtime_ms FROM submission_test_results \
+         WHERE submission_id = ? ORDER BY ordinal",
+    )
+    .bind(submission_id as i64)
+    .fetch_all(&state.db)
+    .await
+    .map_err(database_status)?;
+
+    let mut passed_count = 0usize;
+    let mut earned_score = 0u32;
+    let mut results = Vec::with_capacity(result_rows.len());
+    for result_row in result_rows {
+        let ordinal: u16 = result_row.try_get("ordinal").map_err(database_status)?;
+        let test_verdict: String = result_row.try_get("verdict").map_err(database_status)?;
+        let test_runtime: u32 = result_row.try_get("runtime_ms").unwrap_or(0);
+        let test = stored_tests.iter().find(|item| item.ordinal == ordinal);
+        let is_hidden = test.map(|item| item.is_hidden).unwrap_or(true);
+        let score = test.map(|item| item.score).unwrap_or(0);
+
+        if test_verdict == "accepted" {
+            passed_count += 1;
+            earned_score = earned_score.saturating_add(score);
+        }
+
+        let (input, expected_output) = if is_hidden {
+            (None, None)
+        } else {
+            (
+                test.map(|item| item.input.clone()),
+                test.map(|item| item.expected_output.clone()),
+            )
+        };
+
+        results.push(SubmitTestResult {
+            ordinal,
+            is_hidden,
+            verdict: test_verdict.clone(),
+            runtime_ms: test_runtime,
+            score: if test_verdict == "accepted" { score } else { 0 },
+            input,
+            expected_output,
+            actual_output: None,
+            stderr: None,
+        });
+    }
+
+    Ok(Json(SubmissionDetail {
+        submission_id,
+        status,
+        verdict,
+        source_code,
+        passed_count,
+        total_count,
+        earned_score,
+        total_score,
+        runtime_ms: runtime_ms.unwrap_or(0),
+        compile_message,
+        results,
+    }))
 }

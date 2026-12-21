@@ -178,7 +178,7 @@ pub async fn refresh(
 
     // Kiểm tra user còn active
     let user = sqlx::query_as::<_, MeUser>(
-        "SELECT id, email, display_name, role, status FROM users WHERE id = ? LIMIT 1",
+        "SELECT id, email, display_name, role, status, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at FROM users WHERE id = ? LIMIT 1",
     )
     .bind(user_id as i64)
     .fetch_optional(&state.db)
@@ -250,7 +250,7 @@ pub async fn me(
     Extension(auth_user): Extension<AuthUser>,
 ) -> Result<Json<MeResponse>, StatusCode> {
     let user = sqlx::query_as::<_, MeUser>(
-        "SELECT id, email, display_name, role, status FROM users WHERE id = ? LIMIT 1",
+        "SELECT id, email, display_name, role, status, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at FROM users WHERE id = ? LIMIT 1",
     )
     .bind(auth_user.user_id as i64)
     .fetch_optional(&state.db)
@@ -267,6 +267,7 @@ pub async fn me(
         email: user.email,
         display_name: user.display_name,
         role: user.role,
+        created_at: user.created_at,
     }))
 }
 
@@ -310,7 +311,7 @@ pub async fn update_profile(
 
     // Trả về thông tin mới
     let user = sqlx::query_as::<_, MeUser>(
-        "SELECT id, email, display_name, role, status FROM users WHERE id = ? LIMIT 1",
+        "SELECT id, email, display_name, role, status, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at FROM users WHERE id = ? LIMIT 1",
     )
     .bind(auth_user.user_id as i64)
     .fetch_optional(&state.db)
@@ -323,6 +324,7 @@ pub async fn update_profile(
         email: user.email,
         display_name: user.display_name,
         role: user.role,
+        created_at: user.created_at,
     }))
 }
 

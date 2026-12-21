@@ -123,3 +123,12 @@ pub async fn problem_admin_script() -> Result<Response, StatusCode> {
     )
     .await
 }
+
+pub async fn problem_admin_stylesheet() -> Result<Response, StatusCode> {
+    asset(
+        "css/problem-admin.css",
+        include_str!("../../static/css/problem-admin.css"),
+        "text/css; charset=utf-8",
+    )
+    .await
+}

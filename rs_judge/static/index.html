@@ -17,6 +17,13 @@
                     ></span
                 ></a
             >
+            <div class="solve-header-problem">
+                <a class="back-link" href="/">← Danh sách bài</a>
+                <span
+                    id="solveProblemTitle"
+                    class="solve-header-problem-title"
+                ></span>
+            </div>
             <nav class="header-actions" aria-label="Điều hướng chính">
                 <span id="headerUser" class="header-user"></span
                 ><a
@@ -129,36 +136,6 @@
                 </section>
             </div>
             <article id="detailView" class="solve-page" hidden>
-                <div class="solve-topbar">
-                    <div class="solve-topbar-left">
-                        <a class="back-link" href="/">← Danh sách bài</a>
-                        <span
-                            id="solveProblemTitle"
-                            class="solve-topbar-title"
-                        ></span>
-                    </div>
-                    <div class="solve-topbar-actions">
-                        <button
-                            id="runCodeButton"
-                            class="btn solve-run-btn"
-                            type="button"
-                        >
-                            <span aria-hidden="true">▶</span> Chạy
-                        </button>
-                        <button
-                            id="submitCodeButton"
-                            class="btn solve-submit-btn"
-                            type="button"
-                        >
-                            Nộp bài
-                        </button>
-                    </div>
-                    <div class="solve-topbar-right">
-                        <span id="solveModeBadge" class="solve-language"
-                            >C++17</span
-                        >
-                    </div>
-                </div>
                 <p
                     id="detailError"
                     class="catalog-status solve-error"
@@ -246,6 +223,30 @@
                                     ></span>
                                 </div>
                                 <div class="code-toolbar-actions">
+                                    <div class="code-toolbar-run-actions">
+                                        <button
+                                            id="runCodeButton"
+                                            class="btn solve-run-btn"
+                                            type="button"
+                                        >
+                                            <span aria-hidden="true">▶</span>
+                                            Chạy
+                                        </button>
+                                        <button
+                                            id="submitCodeButton"
+                                            class="btn solve-submit-btn"
+                                            type="button"
+                                        >
+                                            Nộp bài
+                                        </button>
+                                    </div>
+                                    <select
+                                        id="languageSelect"
+                                        class="code-toolbar-language"
+                                        aria-label="Ngôn ngữ lập trình"
+                                    >
+                                        <option value="cpp17">C++17</option>
+                                    </select>
                                     <button id="resetCode" type="button">
                                         Đặt lại mã
                                     </button>
@@ -330,26 +331,95 @@
                             </div>
                             <div id="testBody" class="sample-panel">
                                 <div id="testcaseTabPanel">
-                                    <div class="sample-heading">
-                                        <h3>Testcase đầu vào</h3>
-                                        <select
-                                            id="sampleSelect"
-                                            aria-label="Chọn testcase"
-                                        ></select>
+                                    <div
+                                        id="testCaseScrollArea"
+                                        class="sample-case-scroll"
+                                    >
+                                    <div
+                                        id="sampleCaseHeader"
+                                        class="sample-case-header"
+                                    >
+                                        <div
+                                            id="testCaseTabs"
+                                            class="sample-case-tabs"
+                                            role="tablist"
+                                            aria-label="Testcase"
+                                        ></div>
+                                        <button
+                                            id="addTestCase"
+                                            class="sample-case-add"
+                                            type="button"
+                                            aria-label="Thêm testcase"
+                                            title="Thêm testcase"
+                                        >
+                                            +
+                                        </button>
                                     </div>
-                                    <div class="sample-output">
-                                        <h4>Đầu vào</h4>
+
+                                    <div
+                                        id="leetcodeCaseFields"
+                                        class="leetcode-case-fields"
+                                        hidden
+                                    >
+                                        <label>
+                                            <span>nums =</span>
+                                            <textarea
+                                                id="caseNums"
+                                                rows="2"
+                                                spellcheck="false"
+                                                aria-label="Mảng nums"
+                                            ></textarea>
+                                        </label>
+                                        <label>
+                                            <span>target =</span>
+                                            <input
+                                                id="caseTarget"
+                                                type="text"
+                                                inputmode="numeric"
+                                                aria-label="target"
+                                            />
+                                        </label>
+                                    </div>
+
+                                    <div
+                                        id="rawCaseInputBlock"
+                                        class="sample-output"
+                                        hidden
+                                    >
+                                        <h4 id="rawCaseInputHeading">
+                                            Đầu vào
+                                        </h4>
                                         <textarea
                                             id="runInput"
                                             class="sample-input-editor"
-                                            rows="3"
+                                            rows="8"
                                             spellcheck="false"
                                             aria-label="Dữ liệu đầu vào khi chạy thử"
                                         ></textarea>
                                     </div>
-                                    <div class="sample-output">
-                                        <h4>Đầu ra mẫu</h4>
-                                        <pre id="sampleOutput"></pre>
+                                    </div>
+
+                                    <div
+                                        id="sampleSourceFooter"
+                                        class="sample-source-footer"
+                                    >
+                                        <button
+                                            id="toggleSourceMode"
+                                            class="sample-source-button"
+                                            type="button"
+                                            aria-pressed="false"
+                                            hidden
+                                        >
+                                            <span aria-hidden="true">&lt;/&gt;</span>
+                                            Source
+                                        </button>
+                                        <p
+                                            id="caseInputStatus"
+                                            class="case-input-status"
+                                            role="status"
+                                            aria-live="polite"
+                                            hidden
+                                        ></p>
                                     </div>
                                 </div>
                                 <div id="testResultTabPanel" hidden>
@@ -358,8 +428,8 @@
                                         class="test-result-empty"
                                     >
                                         Nhấn <strong>Chạy</strong> hoặc
-                                        <strong>Nộp bài</strong> ở thanh trên để
-                                        xem kết quả.
+                                        <strong>Nộp bài</strong> ở thanh công cụ
+                                        Code để xem kết quả.
                                     </p>
                                     <div
                                         id="runResultBox"
@@ -368,6 +438,14 @@
                                     >
                                         <h4 id="runResultTitle">Kết quả chạy</h4>
                                         <pre id="runResultOutput"></pre>
+                                        <div
+                                            id="runResultExpectedBox"
+                                            class="sample-output"
+                                            hidden
+                                        >
+                                            <h4>Đầu ra mong đợi</h4>
+                                            <pre id="runResultExpected"></pre>
+                                        </div>
                                         <pre
                                             id="runResultError"
                                             class="run-result-stderr"
@@ -389,6 +467,14 @@
                                                 class="submit-summary"
                                             ></span>
                                         </div>
+                                        <details
+                                            id="submitSourceDetails"
+                                            class="submit-source-details"
+                                            hidden
+                                        >
+                                            <summary>Mã nguồn đã nộp</summary>
+                                            <pre id="submitSourceCode"></pre>
+                                        </details>
                                         <pre
                                             id="submitCompileError"
                                             class="run-result-stderr"

@@ -54,6 +54,7 @@ pub struct MeResponse {
     pub email: String,
     pub display_name: String,
     pub role: String,
+    pub created_at: String,
 }
 
 #[derive(FromRow)]
@@ -73,6 +74,7 @@ pub struct MeUser {
     pub display_name: String,
     pub role: String,
     pub status: String,
+    pub created_at: String,
 }
 
 #[derive(Serialize, Deserialize)]

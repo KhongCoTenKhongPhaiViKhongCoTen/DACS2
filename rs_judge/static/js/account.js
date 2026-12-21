@@ -94,18 +94,9 @@ async function loadUserInfo() {
     const roleNames = { learner: "Học viên", editor: "Biên tập viên", admin: "Quản trị viên" };
     document.getElementById("role").value = roleNames[user.role] || user.role || "—";
 
-    // TODO: created_at cần endpoint /me trả về thêm trường này
-    document.getElementById("memberSince").value = "Đang tải...";
-    try {
-      const meResponse = await apiFetch("/api/v1/auth/me");
-      if (meResponse.ok) {
-        const meData = await meResponse.json();
-        // Nếu backend trả created_at thì dùng, tạm thời để placeholder
-        document.getElementById("memberSince").value = "—";
-      }
-    } catch {
-      document.getElementById("memberSince").value = "—";
-    }
+    document.getElementById("memberSince").value = user.created_at
+      ? `${user.created_at} UTC`
+      : "—";
 
     // Update header user name
     const storedUser = sessionStorage.getItem("algohub_user");

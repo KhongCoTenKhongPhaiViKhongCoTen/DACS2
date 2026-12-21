@@ -292,7 +292,7 @@ paths:
       responses:
         "200":
           {
-            description: Trạng thái và chi tiết được phép xem,
+            description: Trạng thái, kết quả và mã nguồn; chỉ chủ sở hữu được xem,
             content:
               {
                 application/json:
